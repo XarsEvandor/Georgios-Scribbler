@@ -77,42 +77,82 @@ function New-Shortcut([string]$Path, [string]$Target, [string]$Arguments, [strin
 
 # The uninstaller written next to the program. Settings > Apps and the Start menu run it.
 $Uninstaller = @'
-param([switch]$Quiet)
+# Removes George's Scribbler: the program, its shortcuts, its start-with-Windows entry and its Apps entry.
+# It asks before deleting your data. -Quiet skips the questions (keeps data unless -DeleteData).
+param([switch]$Quiet, [switch]$DeleteData)
 $ErrorActionPreference = "SilentlyContinue"
 $InstallDir = "__INSTALL_DIR__"
 $DataDir = "__DATA_DIR__"
-Add-Type -AssemblyName System.Windows.Forms
 $title = "George's Scribbler"
-if (-not $Quiet) {
-    $answer = [Windows.Forms.MessageBox]::Show("Remove George's Scribbler from this PC?", $title, "OKCancel", "Question")
-    if ($answer -ne "OK") { return }
+Add-Type -AssemblyName System.Windows.Forms
+function Ask([string]$Text, [string]$Buttons, [string]$Default = "Button1") {
+    return [Windows.Forms.MessageBox]::Show($Text, $title, $Buttons, "Question", $Default)
 }
-$port = 8765
-try { $port = [int](Get-Content (Join-Path $DataDir "config.json") -Raw | ConvertFrom-Json).server.port } catch { }
-if (-not $port) { $port = 8765 }
-try { Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:$port/local/quit" -TimeoutSec 3 | Out-Null; Start-Sleep -Seconds 2 } catch { }
-Get-CimInstance Win32_Process | Where-Object {
-    $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine.Contains($InstallDir) -and $_.Name -ne "powershell.exe"
-} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
-Remove-Item (Join-Path ([Environment]::GetFolderPath("Programs")) "George's Scribbler.lnk") -Force
-Remove-Item (Join-Path ([Environment]::GetFolderPath("Programs")) "Uninstall George's Scribbler.lnk") -Force
+function Size([string]$Path) {
+    $bytes = (Get-ChildItem $Path -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+    if ($bytes -ge 1GB) { return "{0:N1} GB" -f ($bytes / 1GB) }
+    return "{0:N0} MB" -f ($bytes / 1MB)
+}
+function Stop-Companion {
+    $port = 8765
+    try { $port = [int](Get-Content (Join-Path $DataDir "config.json") -Raw | ConvertFrom-Json).server.port } catch { }
+    if (-not $port) { $port = 8765 }
+    try { Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:$port/local/quit" -TimeoutSec 3 | Out-Null; Start-Sleep -Seconds 2 } catch { }
+    # Anything still running from the program folder: the app, its Python, a model download.
+    Get-CimInstance Win32_Process | Where-Object {
+        $_.ProcessId -ne $PID -and (
+            ($_.ExecutablePath -and $_.ExecutablePath.StartsWith($InstallDir, [StringComparison]::OrdinalIgnoreCase)) -or
+            ($_.CommandLine -and $_.CommandLine.Contains($InstallDir) -and $_.Name -notmatch '^powershell')
+        )
+    } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+}
+function Remove-Folder([string]$Path) {
+    for ($try = 0; $try -lt 5 -and (Test-Path $Path); $try++) {
+        Remove-Item $Path -Recurse -Force
+        if (Test-Path $Path) { Start-Sleep -Seconds 2; Stop-Companion }
+    }
+    return -not (Test-Path $Path)
+}
+
+$keepData = -not $DeleteData
+if (-not $Quiet) {
+    if ((Ask "Remove George's Scribbler from this PC?" "OKCancel") -ne "OK") { return }
+    $data = Size $DataDir
+    $answer = Ask ("Also delete your George's Scribbler data ($data)?`n`n" +
+        "That's your recordings, transcripts, notes, settings and the downloaded speech models, in`n$DataDir`n`n" +
+        "Choose No to keep them for a later reinstall. Journals already in Foundry stay either way.") "YesNo" "Button2"
+    $keepData = $answer -ne "Yes"
+}
+
+Stop-Companion
+$programs = [Environment]::GetFolderPath("Programs")
+Remove-Item (Join-Path $programs "George's Scribbler.lnk") -Force
+Remove-Item (Join-Path $programs "Uninstall George's Scribbler.lnk") -Force
 Remove-Item (Join-Path ([Environment]::GetFolderPath("Desktop")) "George's Scribbler.lnk") -Force
 Remove-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "GeorgesScribbler"
 Remove-Item "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\GeorgesScribbler" -Recurse -Force
-$deleteData = $false
+Get-ChildItem $env:TEMP -Filter "gs-setup-*" -Directory | Remove-Item -Recurse -Force
+Remove-Item (Join-Path $env:TEMP "georges-scribbler-install.ps1") -Force
+
+$removed = Remove-Folder $InstallDir
+if (-not $keepData) { $removed = (Remove-Folder $DataDir) -and $removed }
+elseif ((Test-Path $DataDir) -and -not (Get-ChildItem $DataDir -Force)) { Remove-Item $DataDir -Force }
+
 if (-not $Quiet) {
-    $answer = [Windows.Forms.MessageBox]::Show(
-        "Also delete your recordings, transcripts, notes, settings and downloaded models?`n`n$DataDir`n`nJournals already in Foundry stay either way.",
-        $title, "YesNo", "Question", "Button2")
-    $deleteData = $answer -eq "Yes"
+    if (-not $removed) {
+        $message = "Some files were in use and stayed behind. Restart Windows, then delete this folder:`n`n" + $(if ($keepData) { $InstallDir } else { $DataDir })
+    } elseif ($keepData -and (Test-Path $DataDir)) {
+        $message = "George's Scribbler is removed. Your data stays in`n$DataDir`n`nDelete that folder whenever you like."
+    } else {
+        $message = "George's Scribbler is removed, with everything it stored."
+    }
+    [Windows.Forms.MessageBox]::Show($message, $title) | Out-Null
 }
-Remove-Item $InstallDir -Recurse -Force
-if ($deleteData) { Remove-Item $DataDir -Recurse -Force }
-if (-not $Quiet) { [Windows.Forms.MessageBox]::Show("George's Scribbler is removed.", $title) | Out-Null }
+if (-not $removed) { exit 1 }
 '@
 
 $saved = @{}
-foreach ($name in "UV_PROJECT_ENVIRONMENT", "UV_PYTHON_INSTALL_DIR", "UV_CACHE_DIR", "UV_PYTHON_PREFERENCE") {
+foreach ($name in "UV_PROJECT_ENVIRONMENT", "UV_PYTHON_INSTALL_DIR", "UV_CACHE_DIR", "UV_PYTHON_PREFERENCE", "TEMP", "TMP") {
     $saved[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
 }
 $work = Join-Path $env:TEMP ("gs-setup-" + [guid]::NewGuid().ToString("N"))
@@ -123,6 +163,9 @@ try {
     if (-not [Environment]::Is64BitOperatingSystem) { Fail "George's Scribbler needs 64-bit Windows 10 or 11." }
     if ([Environment]::OSVersion.Version.Major -lt 10) { Fail "George's Scribbler needs Windows 10 or 11." }
     New-Item -ItemType Directory -Force -Path $InstallDir, $work | Out-Null
+    # Temp files from uv and the downloads land in the work folder, which goes at the end.
+    $env:TEMP = $work
+    $env:TMP = $work
 
     Step "Closing George's Scribbler if it's running"
     Stop-Companion
@@ -193,8 +236,14 @@ try {
     # uv reports progress on stderr. Windows PowerShell turns redirected stderr into errors, so judge uv by
     # its exit code alone.
     $ErrorActionPreference = "Continue"
-    & $uv sync --project $src --frozen --no-dev --python 3.12 @extras
+    # Python goes inside the program folder, without launchers on PATH or a Windows registry entry,
+    # so nothing outside the folder needs cleaning up later.
+    & $uv python install 3.12 --no-bin --no-registry
     $uvExit = $LASTEXITCODE
+    if ($uvExit -eq 0) {
+        & $uv sync --project $src --frozen --no-dev --python 3.12 @extras
+        $uvExit = $LASTEXITCODE
+    }
     $ErrorActionPreference = "Stop"
     if ($uvExit -ne 0) { Fail "Installing the libraries failed. Check the internet connection and run the installer again." }
     $app = Join-Path $InstallDir "env\Scripts\scribbler-app.exe"
@@ -218,7 +267,8 @@ try {
 
     $uninstallScript = Join-Path $InstallDir "uninstall.ps1"
     $Uninstaller.Replace("__INSTALL_DIR__", $InstallDir).Replace("__DATA_DIR__", $DataDir) | Set-Content -Path $uninstallScript -Encoding UTF8
-    $uninstallArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$uninstallScript`""
+    # Hidden console: the uninstaller talks through dialog boxes.
+    $uninstallArgs = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$uninstallScript`""
 
     if ($NoShortcuts) {
         Say "Skipping shortcuts, autostart and the Apps entry, as asked."

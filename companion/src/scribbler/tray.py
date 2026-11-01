@@ -16,7 +16,7 @@ import webbrowser
 from pathlib import Path
 
 from . import __version__, onboarding
-from .config import Config
+from .config import Config, contain_caches
 
 log = logging.getLogger(__name__)
 TITLE = "George's Scribbler"
@@ -79,6 +79,7 @@ def main() -> None:
     args = ap.parse_args()
 
     config = Config(args.data_dir)
+    contain_caches(config.data_dir)
     from .__main__ import make_server, setup_logging
     setup_logging(config, console=False)
     port = int(config.get("server", "port"))

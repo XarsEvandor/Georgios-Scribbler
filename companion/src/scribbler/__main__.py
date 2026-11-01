@@ -16,7 +16,7 @@ import sys
 from logging.handlers import RotatingFileHandler
 
 from . import __version__
-from .config import Config
+from .config import Config, contain_caches
 
 
 def setup_logging(config: Config, console: bool = True) -> None:
@@ -213,6 +213,7 @@ def main() -> None:
     args = ap.parse_args()
 
     config = Config(args.data_dir)
+    contain_caches(config.data_dir)
     if args.cmd == "token":
         print(config.token)
         return

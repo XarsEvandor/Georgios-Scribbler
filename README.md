@@ -55,7 +55,18 @@ Reopen the wizard any time with the **Setup** button in the panel, or under **Co
 
 ### Uninstalling
 
-Open **Settings › Apps › Installed apps**, find **George's Scribbler** and click **Uninstall**, or use **Uninstall George's Scribbler** in the Start menu. It asks whether to delete your recordings, transcripts and models too. Journals already in Foundry stay either way.
+Open **Settings › Apps › Installed apps**, find **George's Scribbler** and click **Uninstall**, or use **Uninstall George's Scribbler** in the Start menu. It closes the companion and removes:
+
+- the program folder, `%LOCALAPPDATA%\GeorgesScribbler\app`, with its Python, libraries and download cache,
+- the Start menu and desktop shortcuts,
+- the start-with-Windows entry and the entry in Settings › Apps.
+
+Then it asks whether to delete your data too, and shows how much space that frees: recordings, transcripts, notes, settings and the speech models. Choose **Yes** and the whole `%LOCALAPPDATA%\GeorgesScribbler` folder goes, leaving nothing of George's Scribbler on the PC. Choose **No** to keep the data for a later reinstall. Journals already in Foundry stay either way.
+
+Two things belong to other programs, so the uninstaller leaves them:
+
+- **Claude Code**, if the setup installed it for you. Other tools use it too. Remove it with [Anthropic's instructions](https://code.claude.com/docs/en/setup#uninstall-claude-code).
+- **The Foundry module.** Remove it from Foundry's **Add-on Modules** tab.
 
 ## How it fits together
 
@@ -63,17 +74,20 @@ A Foundry module runs inside the browser. It can't record other apps, run Whispe
 
 The companion waits behind the feather icon by the clock. Right-click it to open its page, open the log, turn off *Start with Windows*, or quit.
 
-Everything lives in `%LOCALAPPDATA%\GeorgesScribbler`:
+Everything lives in one folder, `%LOCALAPPDATA%\GeorgesScribbler`:
 
 ```
 GeorgesScribbler\
-  app\            the program: Python, the libraries, uv
+  app\            the program: its own Python, the libraries, uv and the uninstaller
   config.json     settings and API keys (Foundry never sees the keys)
   sessions\       transcripts and notes
   models\         Whisper and the search model
+  cache\          the download and GPU caches the libraries keep
   rag.db          the assistant's search index
   companion.log   the log
 ```
+
+Outside that folder the installer adds only the shortcuts and two registry entries, one to start with Windows and one for Settings › Apps. Python isn't registered with Windows or added to PATH.
 
 ## Players' microphones need HTTPS
 

@@ -9,6 +9,7 @@ import copy
 import json
 import os
 import secrets
+import tempfile
 import threading
 from pathlib import Path
 from typing import Any
@@ -74,6 +75,19 @@ def default_data_dir() -> Path:
         return Path(env)
     base = os.environ.get("LOCALAPPDATA") or str(Path.home() / ".local" / "share")
     return Path(base) / "GeorgesScribbler"
+
+
+def contain_caches(data_dir: Path) -> None:
+    """Keep the libraries' own caches and logs in our folder, so uninstalling leaves nothing behind.
+    Call before anything imports huggingface_hub."""
+    cache = Path(data_dir) / "cache"
+    os.environ["HF_HOME"] = str(cache / "huggingface")  # Hugging Face's token, download logs and xet cache
+    os.environ["CUDA_CACHE_PATH"] = str(cache / "nvidia")  # CUDA's compiled-kernel cache
+    # Temp files too, ours and those of the programs we start (Claude Code, llama-server).
+    tmp = cache / "tmp"
+    tmp.mkdir(parents=True, exist_ok=True)
+    os.environ["TEMP"] = os.environ["TMP"] = str(tmp)
+    tempfile.tempdir = None  # make Python look again
 
 
 def deep_merge(base: dict, override: dict) -> dict:
