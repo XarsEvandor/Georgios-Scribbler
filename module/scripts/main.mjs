@@ -3,6 +3,7 @@ import { CompanionConfig } from "./apps/companion-config.mjs";
 import { MicSetup } from "./apps/mic-setup.mjs";
 import { ControlPanel } from "./apps/control-panel.mjs";
 import { ReviewQueue } from "./apps/review-queue.mjs";
+import { SetupWizard } from "./apps/setup-wizard.mjs";
 import { ShelfApp, recoverWithConfirm, shelveWithConfirm } from "./apps/shelf-app.mjs";
 import { companion } from "./companion.mjs";
 import { MODULE_ID, TEMPLATES } from "./constants.mjs";
@@ -62,11 +63,12 @@ Hooks.once("init", () => {
   registerSettings();
   foundry.applications.handlebars.loadTemplates([
     `${TEMPLATES}/control-panel.hbs`, `${TEMPLATES}/review-queue.hbs`,
-    `${TEMPLATES}/companion-config.hbs`, `${TEMPLATES}/assistant.hbs`, `${TEMPLATES}/shelf.hbs`, `${TEMPLATES}/mic-setup.hbs`
+    `${TEMPLATES}/companion-config.hbs`, `${TEMPLATES}/assistant.hbs`, `${TEMPLATES}/shelf.hbs`, `${TEMPLATES}/mic-setup.hbs`,
+    `${TEMPLATES}/setup-wizard.hbs`
   ]);
   manager.init();
   game.modules.get(MODULE_ID).api = {
-    manager, companion, JournalWriter, rag, openPanel, openReview, openShelf,
+    manager, companion, JournalWriter, rag, openPanel, openReview, openShelf, openSetup: () => SetupWizard.open(),
     openAssistant: () => openAssistant(manager), indexCompendiums,
     shelf: {
       shelve: docs => shelveWithConfirm(docs, { rag }),
@@ -82,9 +84,12 @@ Hooks.once("ready", async () => {
   if (game.user.isGM) {
     rag.registerHooks();
     rag.fullSync();
-    if (!game.settings.get(MODULE_ID, "companionToken")) {
-      ui.notifications.info(game.i18n.localize("GS.Notify.NeedToken"), { permanent: true });
-    }
+    // First run in this browser, or a companion that no longer knows it: walk the GM through setup.
+    // A companion that is installed but not running only gets a reminder.
+    if (!game.settings.get(MODULE_ID, "companionToken")) SetupWizard.open();
+    else companion.health()
+      .then(health => { if (!health.paired) SetupWizard.open(); })
+      .catch(() => ui.notifications.warn(game.i18n.localize("GS.Notify.NotRunning")));
   }
 });
 
@@ -170,5 +175,8 @@ Hooks.on("renderDocumentDirectory", (app, element) => {
 
 Hooks.on(`${MODULE_ID}.openShelf`, options => openShelf(options));
 Hooks.on(`${MODULE_ID}.openMic`, () => MicSetup.open());
+Hooks.on(`${MODULE_ID}.openSetup`, () => SetupWizard.open());
+// Once the setup wizard connects, send the journals to the assistant's index right away.
+Hooks.on(`${MODULE_ID}.connected`, () => game.user.isGM && rag.fullSync());
 
 export { AssistantApp };

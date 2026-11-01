@@ -2,7 +2,7 @@
   "GS.Settings.CompanionUrl.Name": "Companion address",
   "GS.Settings.CompanionUrl.Hint": "Where the George's Scribbler companion app listens on the GM's PC. Only the GM's browser uses it.",
   "GS.Settings.CompanionToken.Name": "Companion pairing token",
-  "GS.Settings.CompanionToken.Hint": "Printed by the companion when it starts. Stored in this browser only.",
+  "GS.Settings.CompanionToken.Hint": "Filled in by Connect in the setup wizard. Stored in this browser only.",
   "GS.Settings.RootFolder.Name": "Chronicle folder name",
   "GS.Settings.RootFolder.Hint": "Top-level journal folder for sessions, NPCs, locations, factions, items and quests. Renaming it later is safe.",
   "GS.Settings.RecapVisible.Name": "Players can read session recaps",
@@ -70,7 +70,6 @@
   "GS.Notify.Stopping": "Stopping. Collecting the last audio from everyone...",
   "GS.Notify.Ready": "Notes for session {number} are ready to publish.",
   "GS.Notify.Published": "Published {name}. {pending} entities wait for review.",
-  "GS.Notify.NeedToken": "George's Scribbler: paste the companion's pairing token in the module settings to connect.",
   "GS.Errors.Unreachable": "Can't reach the George's Scribbler companion at {url}. Is it running?",
   "GS.Errors.UploadRetrying": "The companion isn't answering. Audio is held in memory and will upload when it's back.",
   "GS.Errors.UploadBacklog": "Too much audio is waiting for the companion; the oldest chunk was dropped.",
@@ -103,5 +102,14 @@
   "GS.Mic.ChangeLater": "Use the one you talk into on Discord. You can change it any time with the microphone button on the recording banner.",
   "GS.Mic.Saved": "Microphone saved.",
   "GS.Mic.Missing": "Your chosen microphone isn't connected, so the default one is recording. Pick another with the microphone button on the banner.",
-  "GS.Mic.MeterError": "Can't open this microphone: {error}"
+  "GS.Mic.MeterError": "Can't open this microphone: {error}",
+  "GS.Settings.SetupMenu.Name": "Setup",
+  "GS.Settings.SetupMenu.Label": "Open the setup wizard",
+  "GS.Settings.SetupMenu.Hint": "Install and connect the companion app, download the speech model, sign in to Claude, and set your table's languages.",
+  "GS.Setup.Title": "Set up George's Scribbler",
+  "GS.Setup.Connected": "Connected to the George's Scribbler companion.",
+  "GS.Setup.Copied": "Copied.",
+  "GS.Setup.LanguagesSaved": "Languages saved.",
+  "GS.Setup.ClaudeWindow": "A window opened on this PC. Follow it; this step turns green once you're signed in.",
+  "GS.Notify.NotRunning": "George's Scribbler companion isn't running. Start George's Scribbler from the Start menu on this PC before you record."
 }

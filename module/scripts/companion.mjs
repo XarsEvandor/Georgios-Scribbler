@@ -54,6 +54,19 @@ export class CompanionClient {
   }
 
   health() { return this.request("GET", "/health"); }
+  languages() { return this.request("GET", "/languages"); }
+
+  // One-click pairing: the companion's page on this PC approves, then the token comes back here.
+  pairRequest(world, user) { return this.request("POST", "/pair/request", { json: { world, user } }); }
+  pairPoll(id) { return this.request("GET", `/pair/request/${id}`); }
+  pairPageUrl(id) { return `${this.baseUrl}/pair/${id}`; }
+
+  setupOverview() { return this.request("GET", "/setup/overview"); }
+  setupDownload(what, model) { return this.request("POST", "/setup/download", { json: { what, model } }); }
+  setupModel(model) { return this.request("POST", "/setup/whisper", { json: { model } }); }
+  claudeInstall() { return this.request("POST", "/setup/claude/install"); }
+  claudeLogin() { return this.request("POST", "/setup/claude/login"); }
+  claudeRefresh() { return this.request("POST", "/setup/claude/refresh"); }
   status() { return this.request("GET", "/status"); }
   getConfig() { return this.request("GET", "/config"); }
   putConfig(config) { return this.request("PUT", "/config", { json: config }); }

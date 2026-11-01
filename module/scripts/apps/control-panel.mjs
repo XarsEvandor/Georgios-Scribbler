@@ -35,7 +35,8 @@ export class ControlPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       assistant: () => Hooks.callAll(`${MODULE_ID}.openAssistant`),
       refresh: function () { this.render(); },
       toggleLoopback: ControlPanel.#onToggleLoopback,
-      mic: () => Hooks.callAll(`${MODULE_ID}.openMic`)
+      mic: () => Hooks.callAll(`${MODULE_ID}.openMic`),
+      setup: () => Hooks.callAll(`${MODULE_ID}.openSetup`)
     }
   };
 

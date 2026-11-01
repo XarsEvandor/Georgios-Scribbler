@@ -1,6 +1,7 @@
 import { MODULE_ID } from "./constants.mjs";
 import { CompanionConfig } from "./apps/companion-config.mjs";
 import { MicSetup } from "./apps/mic-setup.mjs";
+import { SetupWizard } from "./apps/setup-wizard.mjs";
 
 export function registerSettings() {
   const s = (key, data) => game.settings.register(MODULE_ID, key, data);
@@ -50,6 +51,11 @@ export function registerSettings() {
   s("activeSession", {
     scope: "world", config: false, type: Object, default: {},
     onChange: value => Hooks.callAll(`${MODULE_ID}.activeChanged`, value)
+  });
+
+  game.settings.registerMenu(MODULE_ID, "setupWizard", {
+    name: "GS.Settings.SetupMenu.Name", label: "GS.Settings.SetupMenu.Label", hint: "GS.Settings.SetupMenu.Hint",
+    icon: "fa-solid fa-list-check", type: SetupWizard, restricted: true
   });
 
   // Every user picks their own microphone, ahead of a session or during one.

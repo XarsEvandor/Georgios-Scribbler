@@ -1,0 +1,155 @@
+<div class="gs-body gs-scroll gs-wizard">
+  <p class="gs-meta">George's Scribbler has two parts: this module, and a companion app on this computer that turns
+    the table's voices into text and writes the notes. Work down the list; each step turns green when it's done.</p>
+  {{#if error}}<div class="gs-callout gs-bad">{{error}}</div>{{/if}}
+
+  <section class="gs-step {{#if reachable}}gs-done{{/if}}">
+    <header><span class="gs-step-num">{{#if reachable}}<i class="fa-solid fa-check"></i>{{else}}1{{/if}}</span>
+      <h2>Install the companion app</h2></header>
+    {{#if reachable}}
+    <p>The companion {{health.version}} is running on this PC.</p>
+    {{else}}
+    <p>Install it on this computer (Windows 10 or 11). The installer fetches Python, the libraries and the speech
+      model that suits this PC (about 5.5 GB with an NVIDIA card), adds George's Scribbler to the Start menu, and
+      opens its page when it's done.</p>
+    <div class="gs-row"><button type="button" class="gs-primary" data-action="download"><i class="fa-solid fa-download"></i> Download the installer</button></div>
+    <p class="gs-meta">Double-click <code>Setup-GeorgesScribbler.cmd</code> once it downloads. If the browser asks, choose
+      <strong>Keep</strong>. If Windows asks, choose <strong>Run</strong>, or <strong>More info &rsaquo; Run anyway</strong> on a blue screen.</p>
+    <details class="gs-more">
+      <summary>Or install from PowerShell</summary>
+      <div class="gs-copy"><code>{{installCommand}}</code>
+        <button type="button" data-action="copy" data-text="{{installCommand}}" data-tooltip="Copy"><i class="fa-solid fa-copy"></i></button></div>
+    </details>
+    <p class="gs-meta"><i class="fa-solid fa-spinner fa-spin"></i> Looking for the companion at {{url}}. Already installed?
+      Start <strong>George's Scribbler</strong> from the Start menu and this step turns green by itself.</p>
+    <p class="gs-meta">If your browser asks whether this site may connect to apps or devices on this computer, choose <strong>Allow</strong>.</p>
+    {{/if}}
+  </section>
+
+  <section class="gs-step {{#if paired}}gs-done{{/if}} {{#unless reachable}}gs-locked{{/unless}}">
+    <header><span class="gs-step-num">{{#if paired}}<i class="fa-solid fa-check"></i>{{else}}2{{/if}}</span>
+      <h2>Connect this world</h2></header>
+    {{#if paired}}
+    <p>Connected. This browser and the companion trust each other now.</p>
+    {{else if reachable}}
+      {{#if pairWaiting}}
+      <p><i class="fa-solid fa-spinner fa-spin"></i> A small window opened. Click <strong>Allow</strong> in it.</p>
+      <div class="gs-row"><button type="button" data-action="reopenPair"><i class="fa-solid fa-up-right-from-square"></i> Open that window again</button></div>
+      {{else}}
+        {{#if pairDenied}}<p class="gs-error">You chose Don't allow. Click Connect to try again.</p>{{/if}}
+        {{#if pairExpired}}<p class="gs-error">The request ran out of time. Click Connect to try again.</p>{{/if}}
+        {{#if hasToken}}<p class="gs-error">The saved connection stopped working, probably because the companion was reset. Connect again.</p>{{/if}}
+      <p>One click links Foundry to the companion. A small window opens on this PC; click <strong>Allow</strong> there.</p>
+      <div class="gs-row"><button type="button" class="gs-primary" data-action="connect"><i class="fa-solid fa-link"></i> Connect</button></div>
+      {{/if}}
+    {{else}}
+    <p class="gs-meta">Install the companion first.</p>
+    {{/if}}
+  </section>
+
+  <section class="gs-step {{#if speech.done}}gs-done{{/if}} {{#unless paired}}gs-locked{{/unless}}">
+    <header><span class="gs-step-num">{{#if speech.done}}<i class="fa-solid fa-check"></i>{{else}}3{{/if}}</span>
+      <h2>Speech recognition</h2></header>
+    {{#if speech}}
+    <p>{{speech.gpuText}}</p>
+    <div class="gs-choices">
+      {{#each speech.choices}}
+      <label class="gs-choice">
+        <input type="radio" name="model" value="{{id}}" {{#if checked}}checked{{/if}} {{#if ../speech.running}}disabled{{/if}}>
+        <span><strong>{{label}}</strong> <span class="gs-meta">{{id}}, {{gbText}}</span>
+          {{#if recommended}}<span class="gs-pill gs-ready">Recommended for this PC</span>{{/if}}
+          {{#if downloaded}}<span class="gs-pill">Downloaded</span>{{/if}}
+          {{#if inUse}}<span class="gs-pill gs-waiting">In use</span>{{/if}}</span>
+      </label>
+      {{/each}}
+    </div>
+    {{#each speech.progress}}
+    <p class="gs-meta">{{label}}: {{text}}</p>
+    <div class="gs-progress"><div style="width: {{pct}}%"></div></div>
+    {{/each}}
+    {{#if speech.running}}<p class="gs-meta">You can close this window; the download continues on the companion.</p>{{/if}}
+    {{#each speech.errors}}<p class="gs-error">{{this}}</p>{{/each}}
+    {{#if speech.action}}
+    <div class="gs-row"><button type="button" class="gs-primary" data-action="useModel" data-model="{{speech.action.model}}"><i class="fa-solid fa-download"></i> {{speech.action.label}}</button></div>
+    {{/if}}
+    {{#unless speech.embeddingsReady}}<p class="gs-meta">The download includes the assistant's search model (0.22 GB).</p>{{/unless}}
+    {{else}}
+    <p class="gs-meta">Connect first.</p>
+    {{/if}}
+  </section>
+
+  <section class="gs-step {{#if claude.done}}gs-done{{/if}} {{#unless paired}}gs-locked{{/unless}}">
+    <header><span class="gs-step-num">{{#if claude.done}}<i class="fa-solid fa-check"></i>{{else}}4{{/if}}</span>
+      <h2>Who writes the notes</h2></header>
+    {{#if claude}}
+      {{#if claude.usesClaude}}
+        {{#if claude.logged_in}}
+        <p>Signed in to Claude{{#if claude.plan}} ({{claude.plan}} plan){{/if}}. Session notes and the DM assistant use your subscription.</p>
+        {{else if claude.installed}}
+        <p>Claude Code is on this PC but not signed in.</p>
+        <div class="gs-row">
+          <button type="button" class="gs-primary" data-action="claudeLogin"><i class="fa-solid fa-right-to-bracket"></i> Sign in to Claude</button>
+          <button type="button" data-action="claudeRefresh"><i class="fa-solid fa-rotate"></i> Check again</button>
+        </div>
+        <p class="gs-meta">A window opens on this PC and your browser asks you to log in with your Claude account.</p>
+        {{else}}
+        <p>Notes are written with your Claude subscription (Pro or Max) through Claude Code, which isn't on this PC yet.</p>
+        <div class="gs-row">
+          <button type="button" class="gs-primary" data-action="claudeInstall"><i class="fa-solid fa-download"></i> Install Claude Code</button>
+          <button type="button" data-action="claudeRefresh"><i class="fa-solid fa-rotate"></i> Check again</button>
+        </div>
+        <p class="gs-meta">A window opens on this PC, runs Anthropic's official installer, then asks you to sign in.</p>
+        {{/if}}
+      {{else}}
+      <p>Notes are written by your <strong>{{claude.provider}}</strong> backend ({{claude.type}}).</p>
+      {{/if}}
+    <p class="gs-meta">No Claude subscription? <a data-action="otherBackends">Use an Anthropic API key or a model on this PC</a> instead.</p>
+    {{else}}
+    <p class="gs-meta">Connect first.</p>
+    {{/if}}
+  </section>
+
+  <section class="gs-step {{#unless paired}}gs-locked{{/unless}}">
+    <header><span class="gs-step-num">5</span><h2>Your table's languages</h2></header>
+    {{#if langs}}
+    <div class="gs-grid2">
+      <label class="gs-field"><span>Main language</span>
+        <select name="lang.main"><option value="">Detect automatically</option>
+          {{#each langs.main}}<option value="{{code}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select></label>
+      <label class="gs-field"><span>Also spoken at the table</span>
+        <select name="lang.second"><option value="">Nothing else</option>
+          {{#each langs.second}}<option value="{{code}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select></label>
+    </div>
+    <label class="gs-check"><input type="checkbox" name="lang.mixed" {{#if langs.mixed}}checked{{/if}}> People switch languages mid-sentence</label>
+    <label class="gs-field"><span>Write the notes in</span>
+      <select name="lang.notes"><option value="">The main language</option>
+        {{#each langs.notes}}<option value="{{code}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select></label>
+    <p class="gs-meta">Changes save as you make them.</p>
+    {{else}}
+    <p class="gs-meta">Connect first.</p>
+    {{/if}}
+  </section>
+
+  <section class="gs-step {{#if players.good}}gs-done{{/if}}">
+    <header><span class="gs-step-num">{{#if players.good}}<i class="fa-solid fa-check"></i>{{else}}6{{/if}}</span>
+      <h2>Players</h2></header>
+    <p>Players install nothing. When you start recording, each player's browser asks to use their microphone, and they pick which one.</p>
+    {{#if players.good}}
+    <div class="gs-callout gs-good">This game runs at {{players.origin}} over HTTPS, so players' browsers allow their microphones.</div>
+    {{else if players.warn}}
+    <div class="gs-callout gs-warn">You're on {{players.origin}}. That works on this PC, but players who join with an
+      <strong>http://</strong> address can't use their microphones. Give them an <strong>https://</strong> address; the README's
+      HTTPS section lists free ways to get one.</div>
+    {{else}}
+    <div class="gs-callout gs-bad">This game runs at {{players.origin}} without HTTPS, so players' browsers block their
+      microphones. Serve Foundry over HTTPS (see the README), or use the panel's option to record the Discord app on this PC.</div>
+    {{/if}}
+    <div class="gs-row"><button type="button" data-action="mic"><i class="fa-solid fa-microphone"></i> Choose your own microphone</button></div>
+  </section>
+
+  <footer class="gs-row gs-wizard-footer">
+    {{#if allDone}}<span class="gs-good-text"><i class="fa-solid fa-circle-check"></i> All set. Start a session from the panel.</span>{{/if}}
+    <button type="button" class="gs-primary" data-action="panel"><i class="fa-solid fa-feather-pointed"></i> Open the panel</button>
+    <button type="button" data-action="finish">Close</button>
+  </footer>
+</div>

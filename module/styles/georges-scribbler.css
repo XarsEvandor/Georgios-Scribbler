@@ -150,3 +150,23 @@
 .gs-mic .gs-mic-footer { justify-content: flex-end; }
 .georges-scribbler .gs-device { font-size: 0.75em; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #gs-indicator button[data-action="mic"] { padding: 0.05rem 0.45rem; }
+
+/* Setup wizard */
+.georges-scribbler.gs-setup .gs-wizard { gap: 0.6rem; }
+.georges-scribbler .gs-step { border: 1px solid var(--gs-border); border-radius: 8px; padding: 0.6rem 0.8rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.georges-scribbler .gs-step > header { display: flex; align-items: center; gap: 0.55rem; }
+.georges-scribbler .gs-step p { margin: 0; }
+.georges-scribbler .gs-step-num { width: 1.6rem; height: 1.6rem; border-radius: 50%; display: grid; place-items: center; flex: none; font-weight: 700; font-size: 0.85rem; background: var(--gs-soft-bg); border: 1px solid var(--gs-border); }
+.georges-scribbler .gs-step.gs-done { border-color: var(--gs-good); }
+.georges-scribbler .gs-step.gs-done .gs-step-num { background: var(--gs-good); border-color: var(--gs-good); color: #fff; }
+.georges-scribbler .gs-step.gs-locked { opacity: 0.6; }
+.georges-scribbler .gs-choices { display: flex; flex-direction: column; gap: 0.3rem; }
+.georges-scribbler .gs-choice { display: flex; align-items: flex-start; gap: 0.45rem; padding: 0.35rem 0.5rem; border: 1px solid var(--gs-border); border-radius: 6px; cursor: pointer; }
+.georges-scribbler .gs-choice:has(input:checked) { border-color: var(--gs-accent); box-shadow: 0 0 0 1px var(--gs-accent); }
+.georges-scribbler .gs-choice input { margin-top: 0.15rem; flex: none; }
+.georges-scribbler .gs-copy { display: flex; gap: 0.4rem; align-items: center; margin-top: 0.3rem; }
+.georges-scribbler .gs-copy code { flex: 1; padding: 0.3rem 0.5rem; border-radius: 4px; background: var(--gs-soft-bg); overflow-wrap: anywhere; }
+.georges-scribbler .gs-more summary { cursor: pointer; font-size: 0.9em; }
+.georges-scribbler .gs-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.georges-scribbler .gs-wizard-footer { justify-content: flex-end; padding-top: 0.25rem; }
+.georges-scribbler .gs-wizard-footer .gs-good-text { margin-right: auto; }

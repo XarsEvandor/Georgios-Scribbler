@@ -2,13 +2,13 @@
   {{#unless companion.ok}}
   <div class="gs-callout gs-bad">
     <strong>Companion not reachable.</strong> {{companion.error}}
-    <p>Start it on this PC (<code>scribbler serve</code>), then <a data-action="refresh">retry</a>.</p>
+    <p>Start <strong>George's Scribbler</strong> from the Start menu on this PC, then <a data-action="refresh">retry</a>.
+      Not installed yet? <a data-action="setup">Open the setup</a>.</p>
   </div>
   {{else}}
   {{#unless companion.paired}}
   <div class="gs-callout gs-warn">
-    <strong>Not paired.</strong> Copy the pairing token the companion prints at startup into
-    Game Settings › Configure Settings › George's Scribbler › Companion token.
+    <strong>Not connected.</strong> <a data-action="setup">Open the setup</a> and click Connect.
   </div>
   {{/unless}}
   {{/unless}}
@@ -18,6 +18,7 @@
       <h2><i class="fa-solid fa-microphone-lines"></i> Recording</h2>
       <div class="gs-head-actions">
         <button type="button" data-action="assistant"><i class="fa-solid fa-hat-wizard"></i> Assistant</button>
+        <button type="button" data-action="setup"><i class="fa-solid fa-list-check"></i> Setup</button>
         <button type="button" data-action="settings"><i class="fa-solid fa-gear"></i> Companion</button>
       </div>
     </header>
