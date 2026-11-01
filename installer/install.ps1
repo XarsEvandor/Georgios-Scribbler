@@ -1,0 +1,267 @@
+<#
+.SYNOPSIS
+Installs or updates the George's Scribbler companion on this Windows PC.
+
+.DESCRIPTION
+Downloads the companion and lets uv fetch Python and the libraries, with NVIDIA GPU support when this PC
+has an NVIDIA card. Adds Start menu and desktop shortcuts, starts the companion with Windows, and lists an
+uninstaller under Settings > Apps. Run it again to update; sessions, settings and models stay put.
+
+Everything lands in one folder, %LOCALAPPDATA%\GeorgesScribbler: the program in "app", your data beside it.
+
+.EXAMPLE
+irm https://github.com/XarsEvandor/Georges-Scribbler/releases/latest/download/install.ps1 | iex
+#>
+[CmdletBinding()]
+param(
+    # A folder or .zip holding the companion. Default: this checkout's companion folder, else the latest release.
+    [string]$Source = "",
+    # Where the program goes. Default: %LOCALAPPDATA%\GeorgesScribbler\app
+    [string]$InstallDir = "",
+    # Skip the NVIDIA libraries even if an NVIDIA card is present.
+    [switch]$Cpu,
+    # No shortcuts, autostart or Apps entry (for testing).
+    [switch]$NoShortcuts,
+    # Don't start the companion at the end.
+    [switch]$NoLaunch,
+    # Don't download the speech and search models now; the companion's page offers them later.
+    [switch]$SkipModels
+)
+
+$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"  # Invoke-WebRequest crawls in Windows PowerShell with the progress bar on
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+
+$Repo = "XarsEvandor/Georges-Scribbler"
+$Latest = "https://github.com/$Repo/releases/latest/download"
+$Manifest = "$Latest/module.json"
+$DataDir = if ($env:GS_DATA_DIR) { $env:GS_DATA_DIR } else { Join-Path $env:LOCALAPPDATA "GeorgesScribbler" }
+if (-not $InstallDir) { $InstallDir = Join-Path $DataDir "app" }
+
+function Step([string]$Text) { Write-Host ""; Write-Host "> $Text" -ForegroundColor Yellow }
+function Say([string]$Text) { Write-Host "  $Text" }
+function Fail([string]$Text) { Write-Host ""; Write-Host "  $Text" -ForegroundColor Red; throw $Text }
+
+function Get-Port {
+    $port = 8765
+    $cfg = Join-Path $DataDir "config.json"
+    if (Test-Path $cfg) {
+        try {
+            $json = Get-Content $cfg -Raw | ConvertFrom-Json
+            if ($json.server -and $json.server.port) { $port = [int]$json.server.port }
+        } catch { }
+    }
+    return $port
+}
+
+function Stop-Companion {
+    try {
+        Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:$(Get-Port)/local/quit" -TimeoutSec 3 | Out-Null
+        Start-Sleep -Seconds 2
+    } catch { }
+    Get-CimInstance Win32_Process | Where-Object {
+        $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine.Contains($InstallDir)
+    } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+}
+
+function New-Shortcut([string]$Path, [string]$Target, [string]$Arguments, [string]$Icon, [string]$Description) {
+    $shell = New-Object -ComObject WScript.Shell
+    $link = $shell.CreateShortcut($Path)
+    $link.TargetPath = $Target
+    $link.Arguments = $Arguments
+    $link.WorkingDirectory = $InstallDir
+    $link.IconLocation = $Icon
+    $link.Description = $Description
+    $link.Save()
+}
+
+# The uninstaller written next to the program. Settings > Apps and the Start menu run it.
+$Uninstaller = @'
+param([switch]$Quiet)
+$ErrorActionPreference = "SilentlyContinue"
+$InstallDir = "__INSTALL_DIR__"
+$DataDir = "__DATA_DIR__"
+Add-Type -AssemblyName System.Windows.Forms
+$title = "George's Scribbler"
+if (-not $Quiet) {
+    $answer = [Windows.Forms.MessageBox]::Show("Remove George's Scribbler from this PC?", $title, "OKCancel", "Question")
+    if ($answer -ne "OK") { return }
+}
+$port = 8765
+try { $port = [int](Get-Content (Join-Path $DataDir "config.json") -Raw | ConvertFrom-Json).server.port } catch { }
+if (-not $port) { $port = 8765 }
+try { Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:$port/local/quit" -TimeoutSec 3 | Out-Null; Start-Sleep -Seconds 2 } catch { }
+Get-CimInstance Win32_Process | Where-Object {
+    $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine.Contains($InstallDir) -and $_.Name -ne "powershell.exe"
+} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+Remove-Item (Join-Path ([Environment]::GetFolderPath("Programs")) "George's Scribbler.lnk") -Force
+Remove-Item (Join-Path ([Environment]::GetFolderPath("Programs")) "Uninstall George's Scribbler.lnk") -Force
+Remove-Item (Join-Path ([Environment]::GetFolderPath("Desktop")) "George's Scribbler.lnk") -Force
+Remove-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "GeorgesScribbler"
+Remove-Item "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\GeorgesScribbler" -Recurse -Force
+$deleteData = $false
+if (-not $Quiet) {
+    $answer = [Windows.Forms.MessageBox]::Show(
+        "Also delete your recordings, transcripts, notes, settings and downloaded models?`n`n$DataDir`n`nJournals already in Foundry stay either way.",
+        $title, "YesNo", "Question", "Button2")
+    $deleteData = $answer -eq "Yes"
+}
+Remove-Item $InstallDir -Recurse -Force
+if ($deleteData) { Remove-Item $DataDir -Recurse -Force }
+if (-not $Quiet) { [Windows.Forms.MessageBox]::Show("George's Scribbler is removed.", $title) | Out-Null }
+'@
+
+$saved = @{}
+foreach ($name in "UV_PROJECT_ENVIRONMENT", "UV_PYTHON_INSTALL_DIR", "UV_CACHE_DIR", "UV_PYTHON_PREFERENCE") {
+    $saved[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
+}
+$work = Join-Path $env:TEMP ("gs-setup-" + [guid]::NewGuid().ToString("N"))
+
+try {
+    Write-Host "George's Scribbler setup" -ForegroundColor Cyan
+    Say "Program folder: $InstallDir"
+    if (-not [Environment]::Is64BitOperatingSystem) { Fail "George's Scribbler needs 64-bit Windows 10 or 11." }
+    if ([Environment]::OSVersion.Version.Major -lt 10) { Fail "George's Scribbler needs Windows 10 or 11." }
+    New-Item -ItemType Directory -Force -Path $InstallDir, $work | Out-Null
+
+    Step "Closing George's Scribbler if it's running"
+    Stop-Companion
+
+    Step "Getting uv, the tool that installs Python for George's Scribbler"
+    $bin = Join-Path $InstallDir "bin"
+    $uv = Join-Path $bin "uv.exe"
+    if (Test-Path $uv) {
+        Say "Already here."
+    } else {
+        New-Item -ItemType Directory -Force -Path $bin | Out-Null
+        $zip = Join-Path $work "uv.zip"
+        Invoke-WebRequest "https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip" -OutFile $zip -UseBasicParsing
+        Expand-Archive $zip -DestinationPath (Join-Path $work "uv") -Force
+        $found = Get-ChildItem (Join-Path $work "uv") -Recurse -Filter "uv.exe" | Select-Object -First 1
+        if (-not $found) { Fail "The uv download didn't contain uv.exe." }
+        Copy-Item $found.FullName $uv -Force
+        Say "Done."
+    }
+
+    Step "Getting George's Scribbler"
+    if (-not $Source) {
+        $checkout = if ($PSScriptRoot) { Join-Path $PSScriptRoot "..\companion" } else { "" }
+        if ($checkout -and (Test-Path (Join-Path $checkout "pyproject.toml"))) {
+            $Source = (Resolve-Path $checkout).Path
+        } else {
+            $Source = "$Latest/georges-scribbler-companion.zip"
+        }
+    }
+    if ($Source -match '^https?://') {
+        Say "Downloading $Source"
+        $zip = Join-Path $work "companion.zip"
+        Invoke-WebRequest $Source -OutFile $zip -UseBasicParsing
+        $Source = $zip
+    }
+    if ($Source.EndsWith(".zip")) {
+        Expand-Archive $Source -DestinationPath (Join-Path $work "companion") -Force
+        $from = (Get-ChildItem (Join-Path $work "companion") -Recurse -Filter "pyproject.toml" | Select-Object -First 1).DirectoryName
+    } else {
+        $from = $Source
+    }
+    if (-not $from -or -not (Test-Path (Join-Path $from "pyproject.toml"))) { Fail "Couldn't find the companion in $Source." }
+    $src = Join-Path $InstallDir "companion"
+    if (Test-Path $src) { Remove-Item $src -Recurse -Force }
+    robocopy $from $src /E /XD .venv __pycache__ .pytest_cache /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) { Fail "Copying the companion failed (robocopy code $LASTEXITCODE)." }
+    $version = (Select-String -Path (Join-Path $src "pyproject.toml") -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+    Say "Version $version"
+
+    $extras = @()
+    if ($Cpu) {
+        Say "Skipping GPU support, as asked."
+    } else {
+        $nvidia = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "NVIDIA" } | Select-Object -First 1
+        if ($nvidia) {
+            Say "Found $($nvidia.Name). Adding GPU support for fast transcription."
+            $extras = @("--extra", "cuda")
+        } else {
+            Say "No NVIDIA graphics card found. Speech recognition will run on the processor."
+        }
+    }
+
+    Step "Installing Python and the libraries. This takes a few minutes the first time."
+    $env:UV_PROJECT_ENVIRONMENT = Join-Path $InstallDir "env"
+    $env:UV_PYTHON_INSTALL_DIR = Join-Path $InstallDir "python"
+    $env:UV_CACHE_DIR = Join-Path $InstallDir "cache"
+    $env:UV_PYTHON_PREFERENCE = "only-managed"  # use uv's own Python, whatever else this PC has
+    # uv reports progress on stderr. Windows PowerShell turns redirected stderr into errors, so judge uv by
+    # its exit code alone.
+    $ErrorActionPreference = "Continue"
+    & $uv sync --project $src --frozen --no-dev --python 3.12 @extras
+    $uvExit = $LASTEXITCODE
+    $ErrorActionPreference = "Stop"
+    if ($uvExit -ne 0) { Fail "Installing the libraries failed. Check the internet connection and run the installer again." }
+    $app = Join-Path $InstallDir "env\Scripts\scribbler-app.exe"
+    if (-not (Test-Path $app)) { Fail "The install finished but $app is missing." }
+    $icon = Join-Path $src "src\scribbler\static\icon.ico"
+
+    $modelsReady = $false
+    if ($SkipModels) {
+        Say "Skipping the model downloads, as asked."
+    } else {
+        Step "Downloading the speech model that suits this PC, and the search model"
+        Say "The best speech model is 3.1 GB. This happens once; updates keep it."
+        $ErrorActionPreference = "Continue"
+        & (Join-Path $InstallDir "env\Scripts\scribbler.exe") download-models
+        $modelsReady = $LASTEXITCODE -eq 0
+        $ErrorActionPreference = "Stop"
+        if (-not $modelsReady) {
+            Write-Host "  The download didn't finish. George's Scribbler's page offers it again." -ForegroundColor Yellow
+        }
+    }
+
+    $uninstallScript = Join-Path $InstallDir "uninstall.ps1"
+    $Uninstaller.Replace("__INSTALL_DIR__", $InstallDir).Replace("__DATA_DIR__", $DataDir) | Set-Content -Path $uninstallScript -Encoding UTF8
+    $uninstallArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$uninstallScript`""
+
+    if ($NoShortcuts) {
+        Say "Skipping shortcuts, autostart and the Apps entry, as asked."
+    } else {
+        Step "Adding shortcuts and starting with Windows"
+        $programs = [Environment]::GetFolderPath("Programs")
+        $about = "Transcribes your Foundry sessions and writes the campaign notes"
+        New-Shortcut (Join-Path $programs "George's Scribbler.lnk") $app "" $icon $about
+        New-Shortcut (Join-Path ([Environment]::GetFolderPath("Desktop")) "George's Scribbler.lnk") $app "" $icon $about
+        New-Shortcut (Join-Path $programs "Uninstall George's Scribbler.lnk") "powershell.exe" $uninstallArgs $icon "Remove George's Scribbler"
+        Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "GeorgesScribbler" -Value "`"$app`" --background"
+        $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\GeorgesScribbler"
+        New-Item -Path $key -Force | Out-Null
+        $sizeKb = [int]((Get-ChildItem $InstallDir -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum / 1KB)
+        $values = @{
+            DisplayName = "George's Scribbler"; DisplayVersion = $version; Publisher = "George's Scribbler"
+            DisplayIcon = $icon; InstallLocation = $InstallDir; URLInfoAbout = "https://github.com/$Repo"
+            UninstallString = "powershell.exe $uninstallArgs"
+        }
+        foreach ($k in $values.Keys) { Set-ItemProperty -Path $key -Name $k -Value $values[$k] }
+        foreach ($k in "NoModify", "NoRepair") { Set-ItemProperty -Path $key -Name $k -Value 1 -Type DWord }
+        Set-ItemProperty -Path $key -Name "EstimatedSize" -Value $sizeKb -Type DWord
+        Say "Start menu and desktop: George's Scribbler. It also starts with Windows, behind the feather icon by the clock."
+    }
+
+    if (-not $NoLaunch) {
+        Step "Starting George's Scribbler"
+        Start-Process -FilePath $app
+        Say "Its page opens in your browser in a moment."
+    }
+
+    Write-Host ""
+    Write-Host "George's Scribbler $version is installed." -ForegroundColor Green
+    Write-Host ""
+    if ($modelsReady) {
+        Write-Host "  Next, on the page that opens in your browser: sign in to Claude, if it isn't already."
+    } else {
+        Write-Host "  Next, on the page that opens in your browser: download the speech model and sign in to Claude."
+    }
+    Write-Host "  Then in Foundry: Add-on Modules > Install Module, paste this Manifest URL, and click Install:"
+    Write-Host "    $Manifest" -ForegroundColor Cyan
+    Write-Host "  Enable the module in your world; the setup wizard there connects everything with one click."
+} finally {
+    foreach ($name in $saved.Keys) { [Environment]::SetEnvironmentVariable($name, $saved[$name], "Process") }
+    Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+}
