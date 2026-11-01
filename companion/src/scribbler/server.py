@@ -325,4 +325,6 @@ def create_app(config: Config | None = None) -> FastAPI:
 
     from .extras import attach
     attach(app, svc, auth)
+    from .setup_api import attach_setup
+    attach_setup(app, svc, auth)
     return app

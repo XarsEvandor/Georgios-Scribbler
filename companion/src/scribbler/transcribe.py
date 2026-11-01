@@ -63,9 +63,8 @@ class Transcriber:
                 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
                 from faster_whisper import WhisperModel
 
-                w = self.config.get("whisper")
-                device = w.get("device", "cuda")
-                compute_type = w.get("compute_type", "float16") if device == "cuda" else "int8"
+                from .onboarding import resolve_device
+                device, compute_type = resolve_device(self.config)
                 log.info("loading whisper model %s on %s (%s)", name, device, compute_type)
                 self._models[name] = WhisperModel(
                     name, device=device, compute_type=compute_type,

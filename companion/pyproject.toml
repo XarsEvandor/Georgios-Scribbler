@@ -1,6 +1,6 @@
 [project]
 name = "georges-scribbler"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local companion for the George's Scribbler Foundry VTT module: recording, transcription, notes, RAG and the DM assistant."
 requires-python = ">=3.11,<3.13"
 dependencies = [
@@ -15,16 +15,27 @@ dependencies = [
     "markdown>=3.6",
     "pypdf>=4.2",
     "fastembed>=0.4",
-    # 12.9.3 shipped without a Windows wheel.
-    "nvidia-cublas-cu12<=12.9.2.10; sys_platform == 'win32'",
-    "nvidia-cudnn-cu12>=9,<10; sys_platform == 'win32'",
+    "pystray>=0.19",
+    "pillow>=10",
     "pyaudiowpatch>=0.2.12; sys_platform == 'win32'",
     "comtypes>=1.4; sys_platform == 'win32'",
     "psutil>=5.9",
 ]
 
+[project.optional-dependencies]
+# NVIDIA GPU support on Windows. The installer adds it when it finds an NVIDIA card.
+cuda = [
+    # 12.9.3 shipped without a Windows wheel.
+    "nvidia-cublas-cu12<=12.9.2.10; sys_platform == 'win32'",
+    "nvidia-cudnn-cu12>=9,<10; sys_platform == 'win32'",
+]
+
 [project.scripts]
 scribbler = "scribbler.__main__:main"
+
+[project.gui-scripts]
+# Windowless: runs the companion behind a tray icon.
+scribbler-app = "scribbler.tray:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]

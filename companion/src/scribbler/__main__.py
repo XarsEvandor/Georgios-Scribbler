@@ -1,9 +1,11 @@
 """Command line entry point.
 
-    scribbler serve        start the companion (default)
+    scribbler serve        start the companion in this console (default)
+    scribbler-app          start it in the background with a tray icon (what the installer sets up)
     scribbler token        print the pairing token for the Foundry module
     scribbler process ID   transcribe and write notes for a recorded session
     scribbler doctor       check GPU, Whisper, and LLM backends
+    scribbler download-models   fetch the speech and search models (the installer runs this)
 """
 from __future__ import annotations
 
@@ -17,32 +19,42 @@ from . import __version__
 from .config import Config
 
 
-def setup_logging(config: Config) -> None:
+def setup_logging(config: Config, console: bool = True) -> None:
     fmt = logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
     root = logging.getLogger()
     root.setLevel(logging.INFO)
-    console = logging.StreamHandler(sys.stdout)
-    console.setFormatter(fmt)
-    root.addHandler(console)
+    if console:
+        stream = logging.StreamHandler(sys.stdout)
+        stream.setFormatter(fmt)
+        root.addHandler(stream)
     file = RotatingFileHandler(config.data_dir / "companion.log", maxBytes=5_000_000, backupCount=3,
                                encoding="utf-8")
     file.setFormatter(fmt)
     root.addHandler(file)
 
 
-def cmd_serve(config: Config, args) -> None:
+def make_server(config: Config, host: str | None = None, port: int | None = None):
+    """A uvicorn server for the companion. The page's Quit button and the installer stop it through
+    app.state.shutdown."""
     import uvicorn
 
     from .server import create_app
 
-    host = args.host or config.get("server", "host")
-    port = args.port or config.get("server", "port")
+    app = create_app(config)
+    server = uvicorn.Server(uvicorn.Config(app, host=host or config.get("server", "host"),
+                                           port=int(port or config.get("server", "port")),
+                                           log_level="warning", log_config=None))
+    app.state.shutdown = lambda: setattr(server, "should_exit", True)
+    return server
+
+
+def cmd_serve(config: Config, args) -> None:
+    server = make_server(config, args.host, args.port)
     print(f"George's Scribbler companion {__version__}")
-    print(f"Data folder:   {config.data_dir}")
-    print(f"Listening on:  http://{host}:{port}")
-    print(f"Pairing token: {config.token}")
-    print("Paste the token into the module settings in Foundry (George's Scribbler > Companion).")
-    uvicorn.run(create_app(config), host=host, port=port, log_level="warning")
+    print(f"Data folder:  {config.data_dir}")
+    print(f"Open http://127.0.0.1:{server.config.port}/ to finish setup.")
+    print("In Foundry, the George's Scribbler setup wizard connects to this companion with one click.")
+    server.run()
 
 
 def cmd_process(config: Config, args) -> None:
@@ -93,6 +105,62 @@ def cmd_doctor(config: Config, args) -> None:
     print(json.dumps(report, indent=2))
 
 
+def cmd_download_models(config: Config, args) -> None:
+    """Fetch the speech model that suits this PC, and the search model, with progress on the console."""
+    import os
+    import time
+    import warnings
+
+    os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")  # one progress line, ours
+
+    from . import onboarding
+    from .rag import Embedder
+
+    warnings.filterwarnings("ignore")
+    logging.getLogger("huggingface_hub").setLevel(logging.ERROR)
+    gpu = onboarding.detect_gpu()
+    model = args.model
+    if model == "auto":
+        # Keep a model the user picked before; otherwise choose for this PC's hardware.
+        stored = json.loads(config.path.read_text(encoding="utf-8")).get("whisper", {}).get("model")
+        model = stored or onboarding.recommended_model(gpu)
+    if model != config.get("whisper", "model"):
+        config.update({"whisper": {"model": model}})
+    where = f"{gpu['name']} ({gpu['vram_gb']} GB)" if gpu.get("usable") else "the processor"
+    label = onboarding.WHISPER_CHOICES.get(model, {}).get("label", "custom")
+    print(f"Speech model: {model} ({label.lower()}), running on {where}.")
+
+    embedder = Embedder(config.get("rag", "embedding_model"), config.models_dir / "embeddings")
+    downloads = onboarding.Downloads(config, embedder._load)
+    jobs = []
+    if onboarding.whisper_downloaded(config, model):
+        print(f"Speech model {model}: already downloaded.")
+    else:
+        jobs.append(("whisper", model, f"Speech model {model}"))
+    if onboarding.embeddings_downloaded(config):
+        print("Search model: already downloaded.")
+    else:
+        jobs.append(("embeddings", None, "Search model"))
+
+    for what, name, title in jobs:  # one at a time, so the progress line reads cleanly
+        downloads.start(what, name)
+        while True:
+            st = downloads.status()[what]
+            if st["total"] and st["done"] > 5e6:
+                pct = min(100, st["done"] * 100 // st["total"])
+                line = f"{title}: {st['done'] / 1e9:.2f} of {st['total'] / 1e9:.2f} GB ({pct}%)"
+            else:
+                line = f"{title}: starting..."
+            if st["state"] != "running":
+                line = f"{title}: done." if st["state"] == "done" else f"{title}: failed: {st['error']}"
+            print("\r" + f"{line:<70}", end="" if st["state"] == "running" else "\n", flush=True)
+            if st["state"] != "running":
+                break
+            time.sleep(1)
+        if st["state"] == "error":
+            raise SystemExit(1)
+
+
 def cmd_try_languages(config: Config, args) -> None:
     """Transcribe one recording three ways, to pick the best language setting for a table."""
     from .audio import SAMPLE_RATE, decode_to_16k_mono
@@ -136,6 +204,8 @@ def main() -> None:
     proc.add_argument("session_id")
     proc.add_argument("--steps", default="transcribe,notes")
     sub.add_parser("doctor")
+    dl = sub.add_parser("download-models", help="download the speech and search models")
+    dl.add_argument("--model", default="auto", help="large-v3, turbo or small (default: the best fit for this PC)")
     tryl = sub.add_parser("try-languages", help="transcribe a recording three ways to pick a language setting")
     tryl.add_argument("file")
     tryl.add_argument("--main", default="el", help="the table's main language code (default: el)")
@@ -146,13 +216,15 @@ def main() -> None:
     if args.cmd == "token":
         print(config.token)
         return
-    setup_logging(config)
+    setup_logging(config, console=args.cmd != "download-models")
     if args.cmd == "process":
         cmd_process(config, args)
     elif args.cmd == "doctor":
         cmd_doctor(config, args)
     elif args.cmd == "try-languages":
         cmd_try_languages(config, args)
+    elif args.cmd == "download-models":
+        cmd_download_models(config, args)
     else:
         if args.cmd is None:
             args.host, args.port = None, None

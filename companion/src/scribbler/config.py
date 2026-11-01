@@ -24,8 +24,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # "Live transcript" setting is on, every rolling_minutes when it is off.
         "live_batch_seconds": 30,
         "rolling_minutes": 10,
-        "device": "cuda",
-        "compute_type": "float16",
+        # "auto" picks the NVIDIA GPU when its libraries are installed, the processor otherwise.
+        "device": "auto",
+        "compute_type": "auto",
         "language": None,
         # The table's languages, main first; empty = detect automatically. "mixed": people switch
         # languages mid-sentence, so Whisper re-detects every 30 seconds and gets a bilingual hint.
@@ -160,6 +161,13 @@ class Config:
     @property
     def token(self) -> str:
         return self.data["server"]["token"]
+
+    def rotate_token(self) -> str:
+        """Issue a new pairing token. Every connected Foundry browser has to connect again."""
+        with self._lock:
+            self.data["server"]["token"] = secrets.token_urlsafe(24)
+            self._write(self.data)
+        return self.token
 
     def get(self, *keys: str, default: Any = None) -> Any:
         node: Any = self.data
