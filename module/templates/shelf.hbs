@@ -1,0 +1,38 @@
+<div class="gs-shelf-body">
+  <nav class="gs-tabs">
+    <button type="button" data-action="view" data-view="world" class="{{#if isWorld}}active{{/if}}"><i class="fa-solid fa-globe"></i> In the world</button>
+    <button type="button" data-action="view" data-view="shelf" class="{{#unless isWorld}}active{{/unless}}"><i class="fa-solid fa-box-archive"></i> On the shelf</button>
+  </nav>
+  <div class="gs-types">
+    {{#each types}}
+    <button type="button" data-action="type" data-type="{{type}}" class="{{#if active}}active{{/if}}" title="{{label}}">
+      <i class="{{icon}}"></i> {{label}} <span class="gs-count">{{count}}</span>
+    </button>
+    {{/each}}
+  </div>
+  <input type="search" name="filter" value="{{filter}}" placeholder="Filter by name">
+
+  <div class="gs-shelf-list">
+    {{#each rows}}
+    <div class="gs-row {{#if (eq kind "folder")}}gs-folder{{/if}}" style="padding-left: {{pad}}rem">
+      <label>
+        <input type="checkbox" data-key="{{key}}" data-kind="{{kind}}" {{#if checked}}checked{{/if}}>
+        {{#if (eq kind "folder")}}<i class="fa-solid fa-folder"></i> <strong>{{name}}</strong> <span class="gs-meta">({{count}})</span>
+        {{else}}{{name}}{{#if date}} <span class="gs-meta">· shelved {{date}}</span>{{/if}}{{/if}}
+      </label>
+    </div>
+    {{else}}
+    <p class="gs-meta gs-empty">{{#if isWorld}}Nothing of this type in the world.{{else}}Nothing of this type on the shelf.{{/if}}</p>
+    {{/each}}
+  </div>
+
+  <footer class="gs-shelf-footer">
+    <span class="gs-meta">{{selectedCount}} selected</span>
+    {{#if selectedCount}}<a data-action="clear">clear</a>{{/if}}
+    {{#if isWorld}}
+    <button type="button" class="gs-primary" data-action="shelve" {{#unless selectedCount}}disabled{{/unless}}><i class="fa-solid fa-box-archive"></i> Shelve</button>
+    {{else}}
+    <button type="button" class="gs-primary" data-action="recover" {{#unless selectedCount}}disabled{{/unless}}><i class="fa-solid fa-box-open"></i> Bring back</button>
+    {{/if}}
+  </footer>
+</div>

@@ -1,0 +1,65 @@
+<div class="gs-assistant-body">
+  <div class="gs-toolbar">
+    <select name="preset" title="System prompt preset">
+      <option value="">Custom prompt</option>
+      {{#each presets}}<option value="{{index}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+    </select>
+    <button type="button" data-action="togglePrompt" title="Edit the system prompt"><i class="fa-solid fa-sliders"></i></button>
+    <label class="gs-check" title="Search campaign notes, transcripts, compendiums and PDFs"><input type="checkbox" name="useRag" {{#if useRag}}checked{{/if}}> Notes</label>
+    <label class="gs-check" title="Include what was said in the last minutes of the live session"><input type="checkbox" name="useLive" {{#if useLive}}checked{{/if}} {{#unless recording}}disabled{{/unless}}> Live</label>
+    <button type="button" data-action="clear" title="Clear conversation"><i class="fa-solid fa-broom"></i></button>
+  </div>
+
+  {{#if editingPrompt}}
+  <div class="gs-prompt-editor">
+    <textarea name="systemPrompt" rows="8" placeholder="Leave empty for the built-in campaign assistant. Whatever you write here replaces its persona; the companion still adds the campaign context and citation rules.">{{prompt}}</textarea>
+    <div class="gs-row">
+      <input type="text" name="presetName" placeholder="Preset name">
+      <button type="button" data-action="savePreset"><i class="fa-solid fa-bookmark"></i> Save as preset</button>
+      <button type="button" data-action="deletePreset"><i class="fa-solid fa-trash"></i></button>
+      <button type="button" class="gs-primary" data-action="savePrompt">Use</button>
+    </div>
+  </div>
+  {{/if}}
+
+  <div class="gs-chat">
+    {{#each messages}}
+    <div class="gs-msg gs-{{role}}">
+      <div class="gs-text">{{{html}}}</div>
+      {{#if sources.length}}
+      <details class="gs-sources"><summary>{{sources.length}} sources</summary>
+        <ol>{{#each sources}}<li>{{#if uuid}}<a class="content-link" data-uuid="{{uuid}}" data-link><i class="fa-solid fa-book"></i> {{title}}</a>{{else}}{{title}}{{/if}}</li>{{/each}}</ol>
+      </details>
+      {{/if}}
+      {{#each proposals}}
+      <div class="gs-draft">
+        <i class="fa-solid fa-file-circle-plus"></i> {{name}} <span class="gs-pill gs-soft">{{type}}</span>
+        {{#if created}}<span class="gs-good-text">created</span>
+        {{else}}<button type="button" data-action="create" data-message="{{@../index}}" data-index="{{index}}">Create journal</button>{{/if}}
+      </div>
+      {{/each}}
+      {{#each actions}}
+      <div class="gs-draft gs-action">
+        <i class="fa-solid {{#if recover}}fa-box-open{{else}}fa-box-archive{{/if}}"></i> {{summary}}
+        {{#if done}}<span class="gs-good-text">{{done}}</span>
+        {{else}}<button type="button" data-action="runAction" data-message="{{@../index}}" data-index="{{index}}">{{label}}</button>{{/if}}
+      </div>
+      {{/each}}
+    </div>
+    {{else}}
+    <p class="gs-meta gs-empty">Ask about your campaign: "What did we promise the harbour master?", "Give me a tavern NPC in Saltmarsh", "How does grappling work?"</p>
+    {{/each}}
+    {{#if streaming}}
+    <div class="gs-msg gs-assistant gs-streaming"><div class="gs-text">{{streaming.text}}</div><span class="gs-typing">...</span></div>
+    {{/if}}
+  </div>
+
+  <div class="gs-compose">
+    <textarea name="question" rows="3" placeholder="Ask the assistant. Enter sends, Shift+Enter adds a line.">{{draft}}</textarea>
+    {{#if busy}}
+    <button type="button" data-action="stop"><i class="fa-solid fa-stop"></i></button>
+    {{else}}
+    <button type="button" class="gs-primary" data-action="send"><i class="fa-solid fa-paper-plane"></i></button>
+    {{/if}}
+  </div>
+</div>

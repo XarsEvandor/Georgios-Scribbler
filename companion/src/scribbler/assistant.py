@@ -1,0 +1,163 @@
+"""The DM assistant: retrieval, live context, prompt assembly and answer post-processing."""
+from __future__ import annotations
+
+import html
+import json
+import re
+
+from .llm import Message
+from .notes.render import to_html
+from .rag import Hit
+from .transcript import format_ts
+
+DEFAULT_PERSONA = """You are the Dungeon Master's assistant for the {system} campaign "{world}". You help the GM run \
+the game: recall what happened, keep NPCs and lore consistent, answer rules questions, and improvise names, \
+descriptions, encounters and dialogue on request. Be concise and practical: the GM may be in the middle of a \
+session and needs answers they can use right away."""
+
+RULES = """How to work:
+- Facts about this campaign must come from the numbered campaign context in the GM's message. Cite them inline \
+as [1], [2] matching those numbers. If the context does not cover something about the campaign, say it is not \
+in the notes, then offer an idea clearly marked as a suggestion.
+- For rules questions, use the context when it contains the rule and cite it; otherwise answer from your own \
+knowledge of the game system and say so.
+- A <live_session> block, when present, holds what was said at the table in the last few minutes. Use it for \
+questions about what just happened.
+- When the GM asks you to create an NPC, location, faction, item, quest or handout for the campaign, answer \
+normally, then add one fenced block per document, exactly like this:
+```foundry-journal
+{"type": "npc", "name": "Name", "summary": "One or two sentences.", "body": "Markdown details: appearance, \
+personality, wants, secrets, hooks."}
+```
+  type is one of npc, location, faction, item, quest, handout.
+- The GM can shelve documents (move them into storage compendiums) and recover them. When a <foundry_inventory> \
+block is present and the GM asks to shelve, archive, put away, recover or bring something back, say in one or two \
+sentences what you will move, then add one block per direction:
+```scribbler-action
+{"action": "shelve", "summary": "Chapter 1 scenes and its NPCs", "targets": [{"type": "Scene", "folder": \
+"Saltmarsh/Chapter 1"}, {"type": "Actor", "name": "Bram Thistlewick"}]}
+```
+  action is shelve or recover. type is Actor, Item, Scene, JournalEntry, RollTable, Macro, Playlist or Cards. Use \
+folder (a path joined with /, includes subfolders) for whole folders and name for single documents. Only use names \
+and folders that appear in the inventory: shelve picks from "In the world", recover from "On the shelf". If the \
+request is ambiguous, ask instead of guessing. Nothing moves until the GM confirms.
+- Answer in the language the GM writes in. Keep names as the campaign notes spell them.
+- Use markdown. No headings for short answers."""
+
+_BLOCK = re.compile(r"```foundry-journal\s*(\{.*?\})\s*```", re.DOTALL)
+_ACTION = re.compile(r"```scribbler-action\s*(\{.*?\})\s*```", re.DOTALL)
+SHELF_TYPES = {"Actor", "Item", "Scene", "JournalEntry", "RollTable", "Macro", "Playlist", "Cards"}
+_CITE = re.compile(r"\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]")
+
+
+def build_system(persona: str, world_title: str, system_id: str) -> str:
+    base = (persona or "").strip() or DEFAULT_PERSONA
+    base = base.replace("{world}", world_title or "this campaign").replace("{system}", system_id or "tabletop")
+    return f"{base}\n\n{RULES}"
+
+
+def retrieval_query(messages: list[dict]) -> str:
+    users = [m["content"] for m in messages if m["role"] == "user"]
+    if not users:
+        return ""
+    q = users[-1]
+    if len(q.split()) < 8 and len(users) > 1:
+        q = f"{users[-2]}\n{q}"
+    return q
+
+
+def source_label(hit: Hit, session_numbers: dict[str, int]) -> str:
+    label = hit.title
+    if hit.kind == "transcript" and hit.meta.get("start") is not None:
+        label += f" at {format_ts(hit.meta['start'])}"
+    if hit.kind == "pdf" and hit.meta.get("page"):
+        label += f", p. {hit.meta['page']}"
+    return label
+
+
+def sources_payload(hits: list[Hit], session_numbers: dict[str, int]) -> list[dict]:
+    return [{"n": i, "title": source_label(h, session_numbers), "kind": h.kind, "uuid": h.uuid,
+             "session_id": h.session_id} for i, h in enumerate(hits, 1)]
+
+
+def context_block(hits: list[Hit], session_numbers: dict[str, int]) -> str:
+    if not hits:
+        return ""
+    parts = ["<campaign_context>"]
+    for i, h in enumerate(hits, 1):
+        parts.append(f"[{i}] {source_label(h, session_numbers)} ({h.kind})\n{h.text}")
+    parts.append("</campaign_context>")
+    return "\n\n".join(parts)
+
+
+def live_block(lines: list[dict]) -> str:
+    if not lines:
+        return ""
+    body = "\n".join(f"[{x['ts']}] {x['speaker']}: {x['text']}" for x in lines)
+    return f"<live_session>\n{body}\n</live_session>"
+
+
+def inventory_block(inventory: str) -> str:
+    return f"<foundry_inventory>\n{inventory.strip()}\n</foundry_inventory>" if inventory.strip() else ""
+
+
+def build_messages(messages: list[dict], context: str, live: str, inventory: str = "") -> list[Message]:
+    out = [Message(role=m["role"], content=m["content"]) for m in messages[:-1] if m.get("content")]
+    last = messages[-1]["content"]
+    extra = "\n\n".join(x for x in (context, live, inventory_block(inventory)) if x)
+    out.append(Message(role="user", content=f"{extra}\n\nGM: {last}" if extra else last))
+    return out
+
+
+def postprocess(text: str, sources: list[dict]) -> dict:
+    proposals = []
+    for m in _BLOCK.finditer(text):
+        try:
+            data = json.loads(m.group(1))
+        except ValueError:
+            continue
+        if not data.get("name"):
+            continue
+        proposals.append({
+            "type": str(data.get("type") or "handout").lower(),
+            "name": str(data["name"])[:120],
+            "summary_html": to_html(str(data.get("summary") or "")),
+            "body_html": to_html(str(data.get("body") or "")),
+            "status": str(data.get("status") or ""),
+        })
+    actions = []
+    for m in _ACTION.finditer(text):
+        try:
+            data = json.loads(m.group(1))
+        except ValueError:
+            continue
+        if data.get("action") not in ("shelve", "recover"):
+            continue
+        targets = []
+        for t in data.get("targets") or []:
+            if not isinstance(t, dict) or not (t.get("name") or t.get("folder")):
+                continue
+            target = {k: str(t[k])[:200] for k in ("name", "folder") if t.get(k)}
+            if t.get("type") in SHELF_TYPES:
+                target["type"] = t["type"]
+            targets.append(target)
+        if targets:
+            actions.append({"action": data["action"], "summary": str(data.get("summary") or "")[:200],
+                            "targets": targets})
+    body = _ACTION.sub("", _BLOCK.sub("", text)).strip()
+    rendered = to_html(body)
+
+    def cite(match: re.Match) -> str:
+        out = []
+        for num in re.split(r"\s*,\s*", match.group(1)):
+            n = int(num)
+            src = sources[n - 1] if 0 < n <= len(sources) else None
+            if src and src.get("uuid"):
+                out.append(f"@UUID[{src['uuid']}]{{{n}}}")
+            elif src:
+                out.append(f'<span class="gs-cite" title="{html.escape(src["title"])}">{n}</span>')
+            else:
+                out.append(num)
+        return "[" + ", ".join(out) + "]"
+
+    return {"html": _CITE.sub(cite, rendered), "proposals": proposals, "actions": actions}

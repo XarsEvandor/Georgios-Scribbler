@@ -1,0 +1,27 @@
+<div class="gs-body">
+  {{#if unsupported}}
+  <div class="gs-callout gs-bad">
+    {{#if (eq reason "insecure")}}This page isn't served over HTTPS, so the browser won't allow a microphone here.
+    {{else}}This browser can't record audio. Use Chrome, Edge or Firefox.{{/if}}
+  </div>
+  {{else}}
+  <p class="gs-meta">Pick the microphone you talk into on Discord. Speak, and the bar should move.</p>
+  <label class="gs-field">
+    <span>Microphone</span>
+    <select name="mic">
+      <option value="" {{#if defaultSelected}}selected{{/if}}>System default</option>
+      {{#each devices}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+    </select>
+  </label>
+  {{#unless named}}
+  <button type="button" data-action="reveal"><i class="fa-solid fa-eye"></i> Show microphone names</button>
+  <p class="gs-meta">Your browser hides the names until you allow microphone access once.</p>
+  {{/unless}}
+  <div class="gs-meter" aria-label="Microphone level"><div class="gs-meter-fill"></div></div>
+  <p class="gs-meta gs-meter-label"></p>
+  {{#if current}}<p class="gs-meta">Recording now from: <strong>{{current}}</strong></p>{{/if}}
+  <footer class="gs-row gs-mic-footer">
+    <button type="button" class="gs-primary" data-action="save"><i class="fa-solid fa-check"></i> Use this microphone</button>
+  </footer>
+  {{/if}}
+</div>

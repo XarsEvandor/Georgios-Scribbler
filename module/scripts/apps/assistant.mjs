@@ -1,0 +1,241 @@
+import { companion } from "../companion.mjs";
+import { MODULE_ID, TEMPLATES, escapeHTML } from "../constants.mjs";
+import { JournalWriter } from "../journal-writer.mjs";
+import { setting, setSetting } from "../settings.mjs";
+import { describeCounts, inventoryText, resolveTargets } from "../shelf.mjs";
+import { recoverWithConfirm, shelveWithConfirm } from "./shelf-app.mjs";
+
+// Messages that sound like storage requests get the world and shelf inventory attached.
+const SHELF_INTENT = /\b(shel(f|ve|ved|ves|ving)|unshel\w*|archiv\w*|put .{0,80}\baway|pack .{0,40}\b(up|away)|store\b|stash|recover|restore|bring .{0,80}\bback|take .{0,80}\bout)/i;
+
+const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+
+export const DEFAULT_PRESETS = [
+  { name: "Campaign assistant", prompt: "" },
+  { name: "Rules lookup", prompt: "You answer rules questions for the game system in use, precisely and briefly. Quote the rule from the provided context when it is there and cite it. When the rules leave room for judgment, say so and suggest a quick ruling the GM can make at the table." },
+  { name: "NPC improv", prompt: "You help the GM voice NPCs on the spot. For any NPC, give a name if needed, two mannerisms, what they want right now, what they know, and two or three lines of dialogue in their voice. Stay consistent with the campaign notes provided." },
+  { name: "Encounter builder", prompt: "You design encounters that fit the party's level, the current location and the story so far. Give the creatures, terrain, tactics, a twist, and what changes if the party wins, loses or negotiates." },
+  { name: "Session prep", prompt: "You help the GM prepare the next session. Use open threads, unresolved promises, NPC motives and the last recap from the campaign notes. Suggest scenes, hooks, and what each NPC is doing off-screen." }
+];
+
+/** The DM assistant: retrieval over campaign notes, live session context, custom system prompt. */
+export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
+  static DEFAULT_OPTIONS = {
+    id: "georges-scribbler-assistant",
+    classes: ["georges-scribbler", "gs-assistant"],
+    window: { title: "GS.Assistant.Title", icon: "fa-solid fa-hat-wizard", resizable: true },
+    position: { width: 560, height: 760 },
+    actions: {
+      send: AssistantApp.#onSend,
+      stop: AssistantApp.#onStop,
+      clear: AssistantApp.#onClear,
+      togglePrompt: function () { this.editingPrompt = !this.editingPrompt; this.render(); },
+      savePrompt: AssistantApp.#onSavePrompt,
+      savePreset: AssistantApp.#onSavePreset,
+      deletePreset: AssistantApp.#onDeletePreset,
+      create: AssistantApp.#onCreate,
+      runAction: AssistantApp.#onRunAction
+    }
+  };
+
+  static PARTS = { body: { template: `${TEMPLATES}/assistant.hbs`, scrollable: [".gs-chat"] } };
+
+  constructor(manager, options = {}) {
+    super(options);
+    this.manager = manager;
+    this.messages = foundry.utils.deepClone(setting("assistantHistory") ?? []);
+    this.streaming = null;
+    this.controller = null;
+    this.editingPrompt = false;
+    this.useRag = true;
+    this.useLive = true;
+    this.draft = "";
+  }
+
+  get presets() {
+    const saved = setting("assistantPresets");
+    return saved?.length ? saved : DEFAULT_PRESETS;
+  }
+
+  async _prepareContext() {
+    const prompt = setting("assistantPrompt");
+    const messages = [];
+    for (const m of this.messages) {
+      messages.push({
+        ...m,
+        html: m.role === "assistant"
+          ? await foundry.applications.ux.TextEditor.implementation.enrichHTML(m.html ?? escapeHTML(m.content))
+          : escapeHTML(m.content).replace(/\n/g, "<br>"),
+        proposals: (m.proposals ?? []).map((p, i) => ({ ...p, index: i })),
+        actions: (m.actions ?? []).map((a, i) => ({
+          ...a, index: i, recover: a.action === "recover",
+          label: game.i18n.localize(a.action === "recover" ? "GS.Shelf.ActionRecover" : "GS.Shelf.ActionShelve")
+        }))
+      });
+    }
+    return {
+      messages, streaming: this.streaming, editingPrompt: this.editingPrompt, prompt,
+      presets: this.presets.map((p, i) => ({ ...p, index: i, selected: p.prompt === prompt })),
+      useRag: this.useRag, useLive: this.useLive, recording: !!this.manager.active.recording,
+      draft: this.draft, busy: !!this.controller
+    };
+  }
+
+  _onRender(context, options) {
+    super._onRender(context, options);
+    const el = this.element;
+    const input = el.querySelector("[name=question]");
+    input?.addEventListener("input", e => { this.draft = e.target.value; });
+    input?.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        AssistantApp.#onSend.call(this);
+      }
+    });
+    el.querySelector("[name=useRag]")?.addEventListener("change", e => { this.useRag = e.target.checked; });
+    el.querySelector("[name=useLive]")?.addEventListener("change", e => { this.useLive = e.target.checked; });
+    el.querySelector("[name=preset]")?.addEventListener("change", async e => {
+      const preset = this.presets[Number(e.target.value)];
+      if (preset) await setSetting("assistantPrompt", preset.prompt);
+      this.render();
+    });
+    const chat = el.querySelector(".gs-chat");
+    if (chat) chat.scrollTop = chat.scrollHeight;
+    if (!this.editingPrompt) input?.focus();
+  }
+
+  async #persist() {
+    await setSetting("assistantHistory", this.messages.slice(-40));
+  }
+
+  static async #onSend() {
+    const question = (this.draft ?? "").trim();
+    if (!question || this.controller) return;
+    this.draft = "";
+    this.messages.push({ role: "user", content: question });
+    this.streaming = { text: "" };
+    this.controller = new AbortController();
+    this.render();
+
+    const inventory = SHELF_INTENT.test(question) ? await inventoryText().catch(() => "") : "";
+    const payload = {
+      inventory,
+      world_id: game.world.id,
+      world_title: game.world.title,
+      system: game.system.id,
+      system_prompt: setting("assistantPrompt") || "",
+      messages: this.messages.filter(m => m.content).slice(-12).map(m => ({ role: m.role, content: m.content })),
+      use_rag: this.useRag,
+      use_live: this.useLive && !!this.manager.active.recording,
+      session_id: this.manager.active.sessionId ?? null,
+      gm: true
+    };
+    const repaint = foundry.utils.throttle(() => {
+      const el = this.element?.querySelector(".gs-streaming .gs-text");
+      if (el) {
+        el.textContent = this.streaming?.text ?? "";
+        el.closest(".gs-chat").scrollTop = 1e9;
+      }
+    }, 100);
+    try {
+      let final = null;
+      await companion.chat(payload, {
+        signal: this.controller.signal,
+        onText: t => { this.streaming.text += t; repaint(); },
+        onSources: s => { this.streaming.sources = s; },
+        onDone: d => { final = d; }
+      }).then(r => { final ??= r.done; });
+      this.messages.push({
+        role: "assistant", content: this.streaming.text, html: final?.html, proposals: final?.proposals ?? [], actions: final?.actions ?? [],
+        sources: this.streaming.sources ?? []
+      });
+    } catch (err) {
+      if (err.name !== "AbortError") {
+        this.messages.push({ role: "assistant", content: "", html: `<p class="gs-error">${escapeHTML(err.message)}</p>` });
+      } else if (this.streaming.text) {
+        this.messages.push({ role: "assistant", content: this.streaming.text });
+      }
+    } finally {
+      this.streaming = null;
+      this.controller = null;
+      await this.#persist();
+      this.render();
+    }
+  }
+
+  static #onStop() {
+    this.controller?.abort();
+  }
+
+  static async #onClear() {
+    this.messages = [];
+    await this.#persist();
+    this.render();
+  }
+
+  static async #onSavePrompt() {
+    const value = this.element.querySelector("[name=systemPrompt]").value;
+    await setSetting("assistantPrompt", value);
+    this.editingPrompt = false;
+    this.render();
+  }
+
+  static async #onSavePreset() {
+    const value = this.element.querySelector("[name=systemPrompt]").value;
+    const name = this.element.querySelector("[name=presetName]").value.trim();
+    if (!name) return ui.notifications.warn(game.i18n.localize("GS.Assistant.NeedPresetName"));
+    const presets = [...this.presets.filter(p => p.name !== name), { name, prompt: value }];
+    await setSetting("assistantPresets", presets);
+    await setSetting("assistantPrompt", value);
+    this.editingPrompt = false;
+    this.render();
+  }
+
+  static async #onDeletePreset() {
+    const prompt = setting("assistantPrompt");
+    const presets = this.presets.filter(p => p.prompt !== prompt);
+    await setSetting("assistantPresets", presets.length ? presets : DEFAULT_PRESETS);
+    await setSetting("assistantPrompt", "");
+    this.render();
+  }
+
+  /** A shelve/recover request the assistant proposed: resolve it, confirm, run it. */
+  static async #onRunAction(_event, target) {
+    const msg = this.messages[Number(target.dataset.message)];
+    const action = msg?.actions?.[Number(target.dataset.index)];
+    if (!action || action.done) return;
+    const rag = game.modules.get(MODULE_ID).api?.rag;
+    const { items, missing } = await resolveTargets(action);
+    if (missing.length) ui.notifications.warn(game.i18n.format("GS.Shelf.NotFound", { names: missing.join(", ") }));
+    const result = action.action === "recover"
+      ? await recoverWithConfirm(items, { rag })
+      : await shelveWithConfirm(items, { rag });
+    if (result) {
+      action.done = describeCounts(result.byType) || "nothing";
+      await this.#persist();
+    }
+    this.render();
+  }
+
+  static async #onCreate(_event, target) {
+    const msg = this.messages[Number(target.dataset.message)];
+    const proposal = msg?.proposals?.[Number(target.dataset.index)];
+    if (!proposal) return;
+    try {
+      const entry = await JournalWriter.createFromAssistant(proposal);
+      proposal.created = entry.uuid;
+      await this.#persist();
+      entry.sheet.render(true);
+    } catch (err) {
+      ui.notifications.error(err.message);
+    }
+    this.render();
+  }
+}
+
+export function openAssistant(manager) {
+  const existing = foundry.applications.instances.get("georges-scribbler-assistant");
+  if (existing) return existing.bringToFront?.() ?? existing.render(true);
+  return new AssistantApp(manager).render(true);
+}
+

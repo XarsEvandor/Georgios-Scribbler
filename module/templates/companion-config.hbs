@@ -1,0 +1,81 @@
+<div class="gs-body gs-scroll">
+  <p class="gs-meta">These settings live in the companion app at <code>{{url}}</code>. API keys stay there and never enter Foundry's settings, so players can't read them.</p>
+  {{#if error}}
+  <div class="gs-callout gs-bad">{{error}}</div>
+  {{else}}
+
+  <section class="gs-section">
+    <h2>Who does what</h2>
+    {{#each tasks}}
+    <label class="gs-field gs-inline">
+      <span>{{label}}</span>
+      <select name="tasks.{{task}}">{{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{value}}</option>{{/each}}</select>
+    </label>
+    {{/each}}
+  </section>
+
+  <section class="gs-section">
+    <h2>LLM backends</h2>
+    {{#each providers}}
+    <fieldset class="gs-provider">
+      <legend>{{name}} <span class="gs-meta">· {{typeLabel}}</span></legend>
+      {{#each fields}}
+      <label class="gs-field">
+        <span>{{label}}</span>
+        <input type="{{type}}" name="{{path}}" value="{{value}}" {{#if (eq type "number")}}data-dtype="Number"{{/if}} autocomplete="off">
+        {{#if hint}}<small>{{hint}}</small>{{/if}}
+      </label>
+      {{/each}}
+      <div class="gs-row">
+        <button type="button" data-action="test" data-name="{{name}}"><i class="fa-solid fa-plug"></i> Test</button>
+        <button type="button" data-action="removeProvider" data-name="{{name}}"><i class="fa-solid fa-trash"></i> Remove</button>
+        {{#if test}}<span class="{{#if test.ok}}gs-good-text{{else}}gs-error{{/if}}">{{#if test.pending}}Testing...{{else}}{{test.text}}{{/if}}</span>{{/if}}
+      </div>
+    </fieldset>
+    {{/each}}
+    <div class="gs-row">
+      <input type="text" name="newName" placeholder="name, e.g. qwen-local">
+      <select name="newType">{{#each typeOptions}}<option value="{{value}}">{{label}}</option>{{/each}}</select>
+      <button type="button" data-action="addProvider"><i class="fa-solid fa-plus"></i> Add backend</button>
+    </div>
+  </section>
+
+  <section class="gs-section">
+    <h2>Transcription</h2>
+    <label class="gs-field"><span>Whisper model (after the session)</span><input type="text" name="whisper.model" value="{{cfg.whisper.model}}"><small>large-v3 is the most accurate. large-v3-turbo is about 6x faster.</small></label>
+    <label class="gs-field"><span>Transcribe every (seconds) with Live transcript on</span><input type="number" name="whisper.live_batch_seconds" value="{{cfg.whisper.live_batch_seconds}}" data-dtype="Number"></label>
+    <label class="gs-field"><span>Transcribe every (minutes) with Live transcript off</span><input type="number" name="whisper.rolling_minutes" value="{{cfg.whisper.rolling_minutes}}" data-dtype="Number"><small>Either way, audio is transcribed during the session and deleted once it is, so long sessions never pile up.</small></label>
+  </section>
+
+  <section class="gs-section">
+    <h2>Languages</h2>
+    <label class="gs-field gs-inline"><span>Table's main language</span>
+      <select name="lang.main"><option value="">Detect automatically</option>{{#each lang.main}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+    </label>
+    <label class="gs-field gs-inline"><span>Also spoken</span>
+      <select name="lang.second"><option value="">Nothing else</option>{{#each lang.second}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+    </label>
+    <label class="gs-check"><input type="checkbox" name="lang.mixed" {{#if lang.mixed}}checked{{/if}}> People switch languages within a sentence (for example English game terms in Greek speech)</label>
+    <label class="gs-field gs-inline"><span>Write the notes in</span>
+      <select name="lang.notes"><option value="">The table's main language</option>{{#each lang.notes}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+    </label>
+    <p class="gs-meta">Quotes stay word for word in the language they were said. The assistant answers in whatever language you write to it.</p>
+  </section>
+
+  <section class="gs-section">
+    <h2>Recording</h2>
+    <label class="gs-field"><span>App to capture for the Discord fallback</span><input type="text" name="capture.loopback_process" value="{{cfg.capture.loopback_process}}"></label>
+    <label class="gs-check"><input type="checkbox" name="retention.keep_raw_audio" {{#if cfg.retention.keep_raw_audio}}checked{{/if}}> Keep the raw recordings until the session journal is published (uses more disk)</label>
+  </section>
+
+  <section class="gs-section">
+    <h2>Assistant and search</h2>
+    <label class="gs-field"><span>Minutes of live transcript the assistant sees</span><input type="number" name="assistant.live_context_minutes" value="{{cfg.assistant.live_context_minutes}}" data-dtype="Number"></label>
+    <label class="gs-field"><span>PDF folders to index (one per line)</span><textarea name="rag.pdf_folders" rows="3" placeholder="D:\RPG\Sourcebooks">{{pdfFolders}}</textarea></label>
+    <button type="button" data-action="pdfs"><i class="fa-solid fa-file-pdf"></i> Save and index PDFs now</button>
+  </section>
+  {{/if}}
+</div>
+<footer class="gs-footer">
+  <button type="submit" class="gs-primary"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+</footer>

@@ -1,0 +1,12 @@
+{
+  "id": "georges-scribbler",
+  "title": "George's Scribbler",
+  "description": "Records each player's mic, transcribes sessions with local Whisper, writes organized session journals and NPC/location/quest entries with Claude or a local model, and adds a searchable DM assistant. Needs the George's Scribbler companion app running on the GM's PC.",
+  "version": "0.1.0",
+  "authors": [{ "name": "Giorgos" }],
+  "compatibility": { "minimum": "13", "verified": "13.351" },
+  "esmodules": ["scripts/main.mjs"],
+  "styles": ["styles/georges-scribbler.css"],
+  "languages": [{ "lang": "en", "name": "English", "path": "lang/en.json" }],
+  "socket": true
+}

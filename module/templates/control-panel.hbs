@@ -1,0 +1,115 @@
+<div class="gs-body gs-scroll">
+  {{#unless companion.ok}}
+  <div class="gs-callout gs-bad">
+    <strong>Companion not reachable.</strong> {{companion.error}}
+    <p>Start it on this PC (<code>scribbler serve</code>), then <a data-action="refresh">retry</a>.</p>
+  </div>
+  {{else}}
+  {{#unless companion.paired}}
+  <div class="gs-callout gs-warn">
+    <strong>Not paired.</strong> Copy the pairing token the companion prints at startup into
+    Game Settings › Configure Settings › George's Scribbler › Companion token.
+  </div>
+  {{/unless}}
+  {{/unless}}
+
+  <section class="gs-section">
+    <header class="gs-section-head">
+      <h2><i class="fa-solid fa-microphone-lines"></i> Recording</h2>
+      <div class="gs-head-actions">
+        <button type="button" data-action="assistant"><i class="fa-solid fa-hat-wizard"></i> Assistant</button>
+        <button type="button" data-action="settings"><i class="fa-solid fa-gear"></i> Companion</button>
+      </div>
+    </header>
+
+    {{#if active}}
+      <div class="gs-live-head">
+        <span class="gs-rec-dot"></span>
+        <strong>Session {{active.number}}</strong> · {{active.minutes}} min
+        {{#if active.isMine}}
+        <button type="button" class="gs-danger" data-action="stop"><i class="fa-solid fa-stop"></i> Stop recording</button>
+        {{else}}
+        <span class="gs-meta">Recording on another GM's client.</span>
+        {{/if}}
+      </div>
+      <table class="gs-table">
+        <thead><tr><th>Player</th><th>Character</th><th>Mic</th><th>Last audio</th><th>KB</th></tr></thead>
+        <tbody>
+          {{#each active.rows}}
+          <tr class="{{#unless active}}gs-dim{{/unless}}">
+            <td>{{name}}</td><td>{{character}}</td>
+            <td><span class="gs-pill gs-{{stateClass}}" title="{{message}}">{{state}}</span>{{#if device}}<div class="gs-meta gs-device">{{device}}</div>{{/if}}</td>
+            <td class="{{#if stale}}gs-stale{{/if}}">{{lastChunk}}</td><td>{{kb}}</td>
+          </tr>
+          {{/each}}
+        </tbody>
+      </table>
+      {{#if active.isMine}}
+      <label class="gs-check">
+        <input type="checkbox" data-action="toggleLoopback" {{#if active.loopback}}checked{{/if}}>
+        Also record the Discord app on this PC (for players who can't use their Foundry mic)
+      </label>
+      {{/if}}
+      {{#if active.transcribed}}
+      <p class="gs-meta"><i class="fa-solid fa-wand-magic-sparkles"></i> Transcribed up to <strong>{{active.transcribed}}</strong>
+        of {{active.received}} ({{active.pace}}). Audio is deleted once it's transcribed.</p>
+      {{/if}}
+      {{#if liveLines.length}}
+      <div class="gs-live">
+        <h3>Live transcript</h3>
+        {{#each liveLines}}<p><span class="gs-ts">{{this.ts}}</span> <strong>{{this.speaker}}:</strong> {{this.text}}</p>{{/each}}
+      </div>
+      {{/if}}
+    {{else}}
+      {{#unless secure}}
+      <div class="gs-callout gs-warn">This page is not a secure context, so the browser blocks microphones here. Use HTTPS or open Foundry on localhost.</div>
+      {{/unless}}
+      <div class="gs-row">
+        <input type="text" name="title" placeholder="Session title (optional, the notes will suggest one)" value="{{newTitle}}">
+        <button type="button" class="gs-primary" data-action="start" {{#unless companion.paired}}disabled{{/unless}}>
+          <i class="fa-solid fa-circle"></i> Start recording
+        </button>
+      </div>
+      <div class="gs-row">
+        <button type="button" data-action="mic"><i class="fa-solid fa-microphone"></i> Choose your microphone</button>
+        {{#if myMic}}<span class="gs-meta">Last used: {{myMic}}</span>{{/if}}
+      </div>
+      <p class="gs-meta">Players get a consent prompt and record their own mic from their Foundry tab. They can pause at any time.</p>
+    {{/if}}
+  </section>
+
+  <section class="gs-section">
+    <header class="gs-section-head"><h2><i class="fa-solid fa-book"></i> Sessions</h2>
+      <button type="button" data-action="refresh" title="Refresh"><i class="fa-solid fa-rotate"></i></button>
+    </header>
+    <label class="gs-field">
+      <span>Notes for the chronicler (optional)</span>
+      <textarea name="gmContext" rows="2" placeholder="Secrets, spellings, or anything the transcript can't show. Sent with the next Process.">{{gmContext}}</textarea>
+    </label>
+    {{#if sessionsError}}<div class="gs-callout gs-bad">{{sessionsError}}</div>{{/if}}
+    {{#each sessions}}
+    <article class="gs-session gs-status-{{statusClass}}">
+      <div class="gs-session-head">
+        <strong>S{{number}}</strong> <span>{{title}}</span>
+        <span class="gs-meta">{{date}} · {{tracks}} tracks{{#unless purged}} · {{sizeMb}} MB{{/unless}}</span>
+        <span class="gs-pill gs-{{statusClass}}">{{status}}</span>
+      </div>
+      {{#if busy}}
+      <div class="gs-progress"><div style="width: {{pct}}%"></div></div>
+      <p class="gs-meta">{{message}}</p>
+      {{/if}}
+      {{#if error}}<p class="gs-error">{{error}}</p>{{/if}}
+      <div class="gs-session-actions">
+        {{#if canProcess}}<button type="button" data-action="process" data-id="{{id}}"><i class="fa-solid fa-wand-magic-sparkles"></i> Transcribe + notes</button>{{/if}}
+        {{#if canNotes}}<button type="button" data-action="notesOnly" data-id="{{id}}"><i class="fa-solid fa-pen-nib"></i> Rewrite notes</button>{{/if}}
+        {{#if canPublish}}<button type="button" data-action="publish" data-id="{{id}}"><i class="fa-solid fa-upload"></i> Publish journal</button>{{/if}}
+        {{#if canReview}}<button type="button" data-action="review" data-id="{{id}}"><i class="fa-solid fa-list-check"></i> Review entities</button>{{/if}}
+        {{#if journalUuid}}<button type="button" data-action="openJournal" data-uuid="{{journalUuid}}"><i class="fa-solid fa-book-open"></i> Open</button>{{/if}}
+        <button type="button" class="gs-icon" data-action="deleteSession" data-id="{{id}}" title="Delete from companion"><i class="fa-solid fa-trash"></i></button>
+      </div>
+    </article>
+    {{else}}
+    <p class="gs-meta">No sessions recorded in this world yet.</p>
+    {{/each}}
+  </section>
+</div>

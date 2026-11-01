@@ -1,0 +1,56 @@
+<div class="gs-body gs-scroll">
+  <header class="gs-section-head">
+    <div>
+      <h2>{{journalName}}</h2>
+      <p class="gs-meta">Create each entry as a new journal, merge it into one you already have, or reject it. Names in the session journal turn into links once their entries exist.</p>
+    </div>
+    {{#if pending.length}}
+    <button type="button" class="gs-primary" data-action="acceptAll" {{#if busy}}disabled{{/if}}>
+      <i class="fa-solid fa-check-double"></i> Apply all ({{pending.length}})
+    </button>
+    {{/if}}
+  </header>
+  {{#unless hasSessionJournal}}
+  <div class="gs-callout gs-warn">Publish the session journal first so new entries can link back to it.</div>
+  {{/unless}}
+
+  {{#each pending}}
+  <article class="gs-proposal" data-proposal="{{id}}" data-pending>
+    <div class="gs-proposal-head">
+      <i class="{{icon}}"></i>
+      <input type="text" name="name" value="{{name}}">
+      <span class="gs-pill">{{typeLabel}}</span>
+      {{#if status}}<span class="gs-pill gs-soft">{{status}}</span>{{/if}}
+      {{#if gm_only}}<span class="gs-pill gs-secret" title="The characters don't know about this">secret</span>{{/if}}
+    </div>
+    <label class="gs-field gs-inline">
+      <span>Save as</span>
+      <select name="target">
+        {{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+      </select>
+      {{#if merging}}<label class="gs-check"><input type="checkbox" name="updateSummary" {{#if summary}}checked{{/if}}> Replace summary</label>{{/if}}
+    </label>
+    <label class="gs-field"><span>Also known as</span><input type="text" name="aliases" value="{{aliasesText}}"></label>
+    <label class="gs-field"><span>Summary</span><textarea name="summary" rows="3">{{summary}}</textarea></label>
+    {{#if facts.length}}<div class="gs-facts"><span class="gs-label">This session</span>{{{factsHtml}}}</div>{{/if}}
+    {{#if relationships.length}}
+    <p class="gs-meta">{{#each relationships}}{{relation}}: <strong>{{target}}</strong>{{#unless @last}} · {{/unless}}{{/each}}</p>
+    {{/if}}
+    <div class="gs-proposal-actions">
+      <button type="button" data-action="reject"><i class="fa-solid fa-xmark"></i> Reject</button>
+      <button type="button" class="gs-primary" data-action="accept" {{#if ../busy}}disabled{{/if}}><i class="fa-solid fa-check"></i> Apply</button>
+    </div>
+  </article>
+  {{else}}
+  <p class="gs-callout gs-good">Nothing left to review for this session.</p>
+  {{/each}}
+
+  {{#if done.length}}
+  <p><a data-action="showDone">{{#if showDone}}Hide{{else}}Show{{/if}} {{done.length}} handled</a></p>
+  {{#if showDone}}
+  <ul class="gs-done">
+    {{#each done}}<li><i class="{{icon}}"></i> {{name}} <span class="gs-pill gs-soft">{{review}}</span></li>{{/each}}
+  </ul>
+  {{/if}}
+  {{/if}}
+</div>
