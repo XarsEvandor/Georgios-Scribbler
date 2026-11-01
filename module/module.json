@@ -1,18 +1,18 @@
 {
-  "id": "georges-scribbler",
-  "title": "George's Scribbler",
-  "description": "Records each player's mic, transcribes sessions with local Whisper, writes organized session journals and NPC/location/quest entries with Claude or a local model, and adds a searchable DM assistant. Needs the free George's Scribbler companion app on the GM's Windows PC; the setup wizard installs and connects it.",
-  "version": "0.2.0",
+  "id": "georgios-scribbler",
+  "title": "Georgios Scribbler",
+  "description": "Records each player's mic, transcribes sessions with local Whisper, writes organized session journals and NPC/location/quest entries with Claude or a local model, and adds a searchable DM assistant. Needs the free Georgios Scribbler companion app on the GM's Windows PC; the setup wizard installs and connects it.",
+  "version": "0.3.0",
   "authors": [
     {
       "name": "Giorgos"
     }
   ],
-  "url": "https://github.com/XarsEvandor/Georges-Scribbler",
-  "manifest": "https://github.com/XarsEvandor/Georges-Scribbler/releases/latest/download/module.json",
-  "download": "https://github.com/XarsEvandor/Georges-Scribbler/releases/download/v0.2.0/georges-scribbler.zip",
-  "readme": "https://github.com/XarsEvandor/Georges-Scribbler#readme",
-  "bugs": "https://github.com/XarsEvandor/Georges-Scribbler/issues",
+  "url": "https://github.com/XarsEvandor/Georgios-Scribbler",
+  "manifest": "https://github.com/XarsEvandor/Georgios-Scribbler/releases/latest/download/module.json",
+  "download": "https://github.com/XarsEvandor/Georgios-Scribbler/releases/download/v0.3.0/georgios-scribbler.zip",
+  "readme": "https://github.com/XarsEvandor/Georgios-Scribbler#readme",
+  "bugs": "https://github.com/XarsEvandor/Georgios-Scribbler/issues",
   "compatibility": {
     "minimum": "13",
     "verified": "13.351"
@@ -21,7 +21,7 @@
     "scripts/main.mjs"
   ],
   "styles": [
-    "styles/georges-scribbler.css"
+    "styles/georgios-scribbler.css"
   ],
   "languages": [
     {

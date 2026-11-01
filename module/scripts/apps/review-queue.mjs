@@ -10,7 +10,7 @@ const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
  */
 export class ReviewQueue extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
-    classes: ["georges-scribbler", "gs-review"],
+    classes: ["georgios-scribbler", "gs-review"],
     window: { title: "GS.Review.Title", icon: "fa-solid fa-list-check", resizable: true },
     position: { width: 680, height: 760 },
     actions: {
@@ -24,7 +24,7 @@ export class ReviewQueue extends HandlebarsApplicationMixin(ApplicationV2) {
   static PARTS = { body: { template: `${TEMPLATES}/review-queue.hbs`, scrollable: [".gs-scroll"] } };
 
   constructor(sessionId, options = {}) {
-    super({ id: `georges-scribbler-review-${sessionId}`, ...options });
+    super({ id: `georgios-scribbler-review-${sessionId}`, ...options });
     this.sessionId = sessionId;
     this.journal = null;
     this.showDone = false;

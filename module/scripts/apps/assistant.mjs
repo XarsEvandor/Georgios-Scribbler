@@ -21,8 +21,8 @@ export const DEFAULT_PRESETS = [
 /** The DM assistant: retrieval over campaign notes, live session context, custom system prompt. */
 export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
-    id: "georges-scribbler-assistant",
-    classes: ["georges-scribbler", "gs-assistant"],
+    id: "georgios-scribbler-assistant",
+    classes: ["georgios-scribbler", "gs-assistant"],
     window: { title: "GS.Assistant.Title", icon: "fa-solid fa-hat-wizard", resizable: true },
     position: { width: 560, height: 760 },
     actions: {
@@ -234,7 +234,7 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
 }
 
 export function openAssistant(manager) {
-  const existing = foundry.applications.instances.get("georges-scribbler-assistant");
+  const existing = foundry.applications.instances.get("georgios-scribbler-assistant");
   if (existing) return existing.bringToFront?.() ?? existing.render(true);
   return new AssistantApp(manager).render(true);
 }

@@ -6,7 +6,7 @@ import { MicSetup } from "./mic-setup.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
-export const RELEASES = "https://github.com/XarsEvandor/Georges-Scribbler/releases/latest/download";
+export const RELEASES = "https://github.com/XarsEvandor/Georgios-Scribbler/releases/latest/download";
 const INSTALL_COMMAND = `irm ${RELEASES}/install.ps1 | iex`;
 const POPUP = "popup,width=560,height=640";
 const LOCAL_HOSTS = ["localhost", "127.0.0.1", "::1", "[::1]"];
@@ -20,12 +20,12 @@ const gbText = gb => `${gb < 1 ? gb.toFixed(2) : gb.toFixed(1)} GB`;
  */
 export class SetupWizard extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
-    id: "georges-scribbler-setup",
-    classes: ["georges-scribbler", "gs-setup"],
+    id: "georgios-scribbler-setup",
+    classes: ["georgios-scribbler", "gs-setup"],
     window: { title: "GS.Setup.Title", icon: "fa-solid fa-feather-pointed", resizable: true },
     position: { width: 640, height: 800 },
     actions: {
-      download: () => window.open(`${RELEASES}/Setup-GeorgesScribbler.cmd`, "_blank"),
+      download: () => window.open(`${RELEASES}/Setup-GeorgiosScribbler.cmd`, "_blank"),
       copy: SetupWizard.#onCopy,
       recheck: function () { this.render(); },
       connect: SetupWizard.#onConnect,
@@ -45,7 +45,7 @@ export class SetupWizard extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static open() {
     if (!game.user.isGM) return;
-    const existing = foundry.applications.instances.get("georges-scribbler-setup");
+    const existing = foundry.applications.instances.get("georgios-scribbler-setup");
     if (existing) return existing.render({ force: true });
     return new SetupWizard().render({ force: true });
   }

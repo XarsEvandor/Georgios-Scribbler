@@ -1,7 +1,7 @@
 [project]
-name = "georges-scribbler"
-version = "0.2.0"
-description = "Local companion for the George's Scribbler Foundry VTT module: recording, transcription, notes, RAG and the DM assistant."
+name = "georgios-scribbler"
+version = "0.3.0"
+description = "Local companion for the Georgios Scribbler Foundry VTT module: recording, transcription, notes, RAG and the DM assistant."
 requires-python = ">=3.11,<3.13"
 dependencies = [
     "fastapi>=0.115",

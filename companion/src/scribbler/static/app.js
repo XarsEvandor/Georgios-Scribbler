@@ -84,7 +84,7 @@ function speechStep(d) {
     action = `<div class="row"><button class="primary" data-act="useModel" data-model="${sel}">${label}</button></div>`;
   }
   const body = `<p>${gpuLine}</p>
-    <p class="small muted">George's Scribbler turns your table's voices into text on this PC. Pick a model; the
+    <p class="small muted">Georgios Scribbler turns your table's voices into text on this PC. Pick a model; the
     downloads happen once.</p>
     <div class="choices">${choices}</div>
     ${errors}${action}
@@ -100,9 +100,9 @@ function claudeStep(d) {
   let body;
   if (!usesClaude) {
     body = `<p>Session notes are written by your <strong>${esc(d.notes.provider)}</strong> backend (${esc(d.notes.type)}).
-      Change it in Foundry under Game Settings &rsaquo; George's Scribbler &rsaquo; Configure companion.</p>`;
+      Change it in Foundry under Game Settings &rsaquo; Georgios Scribbler &rsaquo; Configure companion.</p>`;
   } else if (!c.installed) {
-    body = `<p>George's Scribbler writes your session notes with your Claude subscription (Pro or Max) through
+    body = `<p>Georgios Scribbler writes your session notes with your Claude subscription (Pro or Max) through
       Claude Code, which isn't installed yet.</p>
       <div class="row"><button class="primary" data-act="claudeInstall">Install Claude Code</button></div>
       <p class="small muted">A window opens, runs Anthropic's official installer, then opens your browser so you can sign in.</p>`;
@@ -119,7 +119,7 @@ function claudeStep(d) {
       <div class="row"><button data-act="claudeRefresh">Check again</button></div>`;
   }
   body += `<p class="small muted">No Claude subscription? Use an Anthropic API key or a model on this PC instead:
-    in Foundry, open Game Settings &rsaquo; George's Scribbler &rsaquo; Configure companion.</p>`;
+    in Foundry, open Game Settings &rsaquo; Georgios Scribbler &rsaquo; Configure companion.</p>`;
   return step(2, "Claude, for writing the notes", done, `<span class="pill bad">To do</span>`, body);
 }
 
@@ -132,7 +132,7 @@ function foundryStep(d) {
   const body = `<ol class="how">
       <li>In Foundry's setup screen, open <strong>Add-on Modules</strong> and click <strong>Install Module</strong>.</li>
       <li>Paste this into <strong>Manifest URL</strong> and click <strong>Install</strong>:${copyBox(d.manifest_url, "manifest")}</li>
-      <li>Launch your world, open <strong>Game Settings &rsaquo; Manage Modules</strong>, tick <strong>George's Scribbler</strong> and save.</li>
+      <li>Launch your world, open <strong>Game Settings &rsaquo; Manage Modules</strong>, tick <strong>Georgios Scribbler</strong> and save.</li>
       <li>The setup wizard opens for you as the GM. Click <strong>Connect</strong>, then <strong>Allow</strong> on this PC.</li>
     </ol>${list}`;
   return step(3, "Add it to Foundry", conns.length > 0, `<span class="pill bad">To do</span>`, body);
@@ -141,10 +141,10 @@ function foundryStep(d) {
 function backgroundStep(d) {
   const can = d.autostart !== null && d.can_autostart;
   const body = `<label class="switch"><input type="checkbox" data-act="autostart" ${d.autostart ? "checked" : ""} ${can ? "" : "disabled"}>
-      Start George's Scribbler when Windows starts</label>
+      Start Georgios Scribbler when Windows starts</label>
     <p class="small muted">${can
       ? "It waits quietly behind the feather icon by the clock until a session starts. Right-click that icon to open this page or quit."
-      : "Available once George's Scribbler is installed with the installer."}</p>`;
+      : "Available once Georgios Scribbler is installed with the installer."}</p>`;
   return step(4, "Keep it running", !!d.autostart, `<span class="pill idle">Optional</span>`, body);
 }
 
@@ -166,11 +166,11 @@ function advanced(d) {
       <div class="row"><button data-act="open" data-what="data">Open data folder</button>
         <button data-act="open" data-what="log">Open the log</button></div>
       <p style="margin-top:14px">If Connect doesn't work, paste the pairing token into Foundry by hand: Game Settings &rsaquo;
-        Configure Settings &rsaquo; George's Scribbler &rsaquo; Companion pairing token.</p>
+        Configure Settings &rsaquo; Georgios Scribbler &rsaquo; Companion pairing token.</p>
       ${ui.showToken ? copyBox(d.token, "token") : `<div class="row"><button data-act="showToken">Show pairing token</button></div>`}
       <div class="row" style="margin-top:14px">
         <button class="danger" data-act="resetToken">Disconnect every Foundry browser</button>
-        <button class="danger" data-act="quit">Quit George's Scribbler</button>
+        <button class="danger" data-act="quit">Quit Georgios Scribbler</button>
       </div>
     </details></section>`;
 }
@@ -236,9 +236,9 @@ $app.addEventListener("click", event => {
   if (a === "resetToken" && confirm("Every Foundry browser loses its connection and has to click Connect again. Continue?")) {
     return act(() => api("POST", "/token/reset"));
   }
-  if (a === "quit" && confirm("Quit George's Scribbler? Recording and transcription stop until you start it again from the Start menu.")) {
+  if (a === "quit" && confirm("Quit Georgios Scribbler? Recording and transcription stop until you start it again from the Start menu.")) {
     api("POST", "/quit").catch(() => {});
-    $app.innerHTML = `<section class="card"><p>George's Scribbler has stopped. Start it again from the Start menu.</p></section>`;
+    $app.innerHTML = `<section class="card"><p>Georgios Scribbler has stopped. Start it again from the Start menu.</p></section>`;
     clearInterval(timer);
   }
 });
@@ -270,7 +270,7 @@ async function pairView() {
   }
   $app.innerHTML = `<section class="card attention center">
       <h2>Connect Foundry to this PC?</h2>
-      <p class="muted">This Foundry game asked to use George's Scribbler:</p>
+      <p class="muted">This Foundry game asked to use Georgios Scribbler:</p>
       <p class="pair-origin">${esc(req.origin)}</p>
       <p>World <strong>${esc(req.world || "?")}</strong>, user <strong>${esc(req.user || "?")}</strong></p>
       <p class="small muted">Allow it only if you just clicked Connect in your own game.</p>

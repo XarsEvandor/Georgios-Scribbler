@@ -19,7 +19,7 @@ from . import __version__, onboarding
 from .config import Config, contain_caches
 
 log = logging.getLogger(__name__)
-TITLE = "George's Scribbler"
+TITLE = "Georgios Scribbler"
 
 
 def message_box(text: str) -> None:
@@ -34,7 +34,7 @@ def probe(port: int) -> str:
     """'ours' if a companion answers on the port, 'busy' if something else holds it, 'free' otherwise."""
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=2) as res:
-            if b"georges-scribbler" in res.read():
+            if b"georgios-scribbler" in res.read():
                 return "ours"
     except Exception:
         pass
@@ -54,7 +54,7 @@ def build_icon(config: Config, url: str, quit_app):
             message_box(str(exc))
 
     menu = pystray.Menu(
-        pystray.MenuItem("Open George's Scribbler", lambda: webbrowser.open(url), default=True),
+        pystray.MenuItem("Open Georgios Scribbler", lambda: webbrowser.open(url), default=True),
         pystray.MenuItem("Start with Windows", toggle_autostart,
                          checked=lambda _item: bool(onboarding.get_autostart()), visible=sys.platform == "win32"),
         pystray.MenuItem("Open data folder", lambda: onboarding.open_path(config.data_dir)),
@@ -63,7 +63,7 @@ def build_icon(config: Config, url: str, quit_app):
         pystray.MenuItem("Quit", lambda: quit_app()),
     )
     image = Image.open(Path(__file__).parent / "static" / "icon.png")
-    return pystray.Icon("georges-scribbler", image, f"{TITLE} {__version__}", menu)
+    return pystray.Icon("georgios-scribbler", image, f"{TITLE} {__version__}", menu)
 
 
 def main() -> None:
@@ -91,7 +91,7 @@ def main() -> None:
             webbrowser.open(url)
         return
     if state == "busy":
-        message_box(f"Another program is using port {port}, so George's Scribbler can't start.\n\n"
+        message_box(f"Another program is using port {port}, so Georgios Scribbler can't start.\n\n"
                     f"Close that program, or change \"port\" in {config.path}.")
         return
 
@@ -104,7 +104,7 @@ def main() -> None:
     try:
         server.run()
     except SystemExit:
-        message_box(f"George's Scribbler couldn't start. See the log in {config.data_dir}.")
+        message_box(f"Georgios Scribbler couldn't start. See the log in {config.data_dir}.")
     finally:
         icon.stop()
 

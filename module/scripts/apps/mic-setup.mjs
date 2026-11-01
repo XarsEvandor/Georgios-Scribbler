@@ -11,8 +11,8 @@ const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
  */
 export class MicSetup extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
-    id: "georges-scribbler-mic",
-    classes: ["georges-scribbler", "gs-mic"],
+    id: "georgios-scribbler-mic",
+    classes: ["georgios-scribbler", "gs-mic"],
     window: { title: "GS.Mic.Title", icon: "fa-solid fa-microphone", resizable: false },
     position: { width: 440, height: "auto" },
     actions: {
@@ -30,7 +30,7 @@ export class MicSetup extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static open() {
-    const existing = foundry.applications.instances.get("georges-scribbler-mic");
+    const existing = foundry.applications.instances.get("georgios-scribbler-mic");
     if (existing) return existing.render({ force: true });
     return new MicSetup().render({ force: true });
   }

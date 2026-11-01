@@ -8,6 +8,7 @@ import { ShelfApp, recoverWithConfirm, shelveWithConfirm } from "./apps/shelf-ap
 import { companion } from "./companion.mjs";
 import { MODULE_ID, TEMPLATES } from "./constants.mjs";
 import { JournalWriter } from "./journal-writer.mjs";
+import { migrateClientSettings, migrateWorld } from "./migrate.mjs";
 import { RagSync } from "./rag-sync.mjs";
 import { SessionManager } from "./session.mjs";
 import { SHELF_TYPES, folderDocuments, resolveTargets, shelfContents } from "./shelf.mjs";
@@ -18,7 +19,7 @@ const rag = new RagSync();
 
 function openPanel() {
   if (!game.user.isGM) return;
-  const existing = foundry.applications.instances.get("georges-scribbler-panel");
+  const existing = foundry.applications.instances.get("georgios-scribbler-panel");
   if (existing) return existing.render({ force: true });
   new ControlPanel(manager).render({ force: true });
 }
@@ -26,13 +27,13 @@ function openPanel() {
 function openReview(sessionId) {
   if (!game.user.isGM || !sessionId) return;
   // The review usually opens while the panel is up; it should land on top, not underneath.
-  const app = foundry.applications.instances.get(`georges-scribbler-review-${sessionId}`) ?? new ReviewQueue(sessionId);
+  const app = foundry.applications.instances.get(`georgios-scribbler-review-${sessionId}`) ?? new ReviewQueue(sessionId);
   app.render({ force: true }).then(() => app.bringToFront?.());
 }
 
 function openShelf(options = {}) {
   if (!game.user.isGM) return;
-  const existing = foundry.applications.instances.get("georges-scribbler-shelf");
+  const existing = foundry.applications.instances.get("georgios-scribbler-shelf");
   if (existing) {
     Object.assign(existing, options);
     return existing.render({ force: true });
@@ -60,6 +61,7 @@ async function indexCompendiums() {
 }
 
 Hooks.once("init", () => {
+  migrateClientSettings();
   registerSettings();
   foundry.applications.handlebars.loadTemplates([
     `${TEMPLATES}/control-panel.hbs`, `${TEMPLATES}/review-queue.hbs`,
@@ -80,6 +82,8 @@ Hooks.once("init", () => {
 });
 
 Hooks.once("ready", async () => {
+  // Before anything reads world data saved under the module's old name.
+  await migrateWorld().catch(err => console.error(`${MODULE_ID} | moving data from the old module id failed`, err));
   await manager.ready();
   if (game.user.isGM) {
     rag.registerHooks();
@@ -102,8 +106,8 @@ Hooks.on(`${MODULE_ID}.openSettings`, () => new CompanionConfig().render({ force
 Hooks.on("getSceneControlButtons", controls => {
   if (!game.user.isGM || !controls.notes) return;
   const order = Object.keys(controls.notes.tools).length;
-  controls.notes.tools.georgesScribbler = {
-    name: "georgesScribbler", title: "GS.Controls.Panel", icon: "fa-solid fa-feather-pointed",
+  controls.notes.tools.georgiosScribbler = {
+    name: "georgiosScribbler", title: "GS.Controls.Panel", icon: "fa-solid fa-feather-pointed",
     order, button: true, visible: true, onChange: () => openPanel()
   };
   controls.notes.tools.scribblerAssistant = {

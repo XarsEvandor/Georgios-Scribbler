@@ -50,10 +50,10 @@ def make_server(config: Config, host: str | None = None, port: int | None = None
 
 def cmd_serve(config: Config, args) -> None:
     server = make_server(config, args.host, args.port)
-    print(f"George's Scribbler companion {__version__}")
+    print(f"Georgios Scribbler companion {__version__}")
     print(f"Data folder:  {config.data_dir}")
     print(f"Open http://127.0.0.1:{server.config.port}/ to finish setup.")
-    print("In Foundry, the George's Scribbler setup wizard connects to this companion with one click.")
+    print("In Foundry, the Georgios Scribbler setup wizard connects to this companion with one click.")
     server.run()
 
 

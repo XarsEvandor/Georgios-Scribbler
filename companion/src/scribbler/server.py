@@ -82,7 +82,7 @@ def create_app(config: Config | None = None) -> FastAPI:
         svc.jobs.stop()
         svc.registry.close()
 
-    app = FastAPI(title="George's Scribbler companion", version=__version__, lifespan=lifespan)
+    app = FastAPI(title="Georgios Scribbler companion", version=__version__, lifespan=lifespan)
     app.state.svc = svc
 
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"],
@@ -124,7 +124,7 @@ def create_app(config: Config | None = None) -> FastAPI:
     @app.get("/api/health")
     def health(x_scribbler_token: str | None = Header(default=None)):
         paired = bool(x_scribbler_token) and hmac.compare_digest(x_scribbler_token or "", config.token)
-        return {"ok": True, "name": "georges-scribbler", "version": __version__, "paired": paired}
+        return {"ok": True, "name": "georgios-scribbler", "version": __version__, "paired": paired}
 
     @app.get("/api/status", dependencies=[Depends(auth)])
     def status():
@@ -156,7 +156,7 @@ def create_app(config: Config | None = None) -> FastAPI:
     def llm_test(body: LLMTest):
         provider = svc.registry.provider(body.provider)
         t = time.time()
-        result = provider.complete("You are a test endpoint.", "Reply with exactly: George's Scribbler ready.",
+        result = provider.complete("You are a test endpoint.", "Reply with exactly: Georgios Scribbler ready.",
                                    max_tokens=50)
         return {"ok": True, "text": result.text.strip(), "seconds": round(time.time() - t, 1),
                 "provider": provider.describe()}

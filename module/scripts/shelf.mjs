@@ -55,7 +55,7 @@ export async function shelfPack(type) {
   return pack;
 }
 
-async function withUnlocked(pack, fn) {
+export async function withUnlocked(pack, fn) {
   const wasLocked = pack.locked;
   if (wasLocked) await pack.configure({ locked: false });
   try {

@@ -24,7 +24,7 @@ globalThis.CONST = { DOCUMENT_OWNERSHIP_LEVELS: { INHERIT: -1, NONE: 0, LIMITED:
 globalThis.document = { createElement: () => ({ set innerHTML(v) { this.textContent = v.replace(/<[^>]+>/g, ""); } }) };
 
 await import("../scripts/main.mjs");
-for (const h of ["init", "ready", "getSceneControlButtons", "renderJournalDirectory", "georges-scribbler.activeChanged"]) {
+for (const h of ["init", "ready", "getSceneControlButtons", "renderJournalDirectory", "georgios-scribbler.activeChanged"]) {
   assert.ok(hooks[h]?.length, `hook ${h} registered`);
 }
 

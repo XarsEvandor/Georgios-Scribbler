@@ -73,8 +73,15 @@ def default_data_dir() -> Path:
     env = os.environ.get("GS_DATA_DIR")
     if env:
         return Path(env)
-    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / ".local" / "share")
-    return Path(base) / "GeorgesScribbler"
+    base = Path(os.environ.get("LOCALAPPDATA") or str(Path.home() / ".local" / "share"))
+    path = base / "GeorgiosScribbler"
+    legacy = base / "GeorgesScribbler"  # the folder's name up to 0.2.0, as George's Scribbler
+    if legacy.is_dir() and not path.exists():
+        try:
+            legacy.rename(path)  # same drive, so instant even with gigabytes of models
+        except OSError:
+            return legacy  # something still has it open; move it on a later start
+    return path
 
 
 def contain_caches(data_dir: Path) -> None:

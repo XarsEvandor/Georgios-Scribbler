@@ -52,6 +52,8 @@ export function registerSettings() {
     scope: "world", config: false, type: Object, default: {},
     onChange: value => Hooks.callAll(`${MODULE_ID}.activeChanged`, value)
   });
+  // Set once this world's data from George's Scribbler (the old name) has moved over.
+  s("legacyMigrated", { scope: "world", config: false, type: Boolean, default: false });
 
   game.settings.registerMenu(MODULE_ID, "setupWizard", {
     name: "GS.Settings.SetupMenu.Name", label: "GS.Settings.SetupMenu.Label", hint: "GS.Settings.SetupMenu.Hint",

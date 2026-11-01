@@ -28,7 +28,7 @@ export async function shelveWithConfirm(docs, { rag } = {}) {
   if (!ok) return null;
   const result = await shelve(allowed, { rag });
   ui.notifications.info(game.i18n.format("GS.Shelf.Shelved", { what: describeCounts(result.byType) }));
-  Hooks.callAll("georges-scribbler.shelfChanged");
+  Hooks.callAll("georgios-scribbler.shelfChanged");
   return result;
 }
 
@@ -46,15 +46,15 @@ export async function recoverWithConfirm(entries, { rag } = {}) {
   if (!ok) return null;
   const result = await recover(entries, { rag });
   ui.notifications.info(game.i18n.format("GS.Shelf.Recovered", { what: describeCounts(result.byType) }));
-  Hooks.callAll("georges-scribbler.shelfChanged");
+  Hooks.callAll("georgios-scribbler.shelfChanged");
   return result;
 }
 
 /** The Shelf window: put things away, see what's stored, bring things back. */
 export class ShelfApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
-    id: "georges-scribbler-shelf",
-    classes: ["georges-scribbler", "gs-shelf"],
+    id: "georgios-scribbler-shelf",
+    classes: ["georgios-scribbler", "gs-shelf"],
     window: { title: "GS.Shelf.Title", icon: "fa-solid fa-box-archive", resizable: true },
     position: { width: 560, height: 720 },
     actions: {
@@ -75,11 +75,11 @@ export class ShelfApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.type = type;
     this.filter = "";
     this.selected = new Set();
-    this._hook = Hooks.on("georges-scribbler.shelfChanged", () => this.rendered && this.render());
+    this._hook = Hooks.on("georgios-scribbler.shelfChanged", () => this.rendered && this.render());
   }
 
   async close(options) {
-    Hooks.off("georges-scribbler.shelfChanged", this._hook);
+    Hooks.off("georgios-scribbler.shelfChanged", this._hook);
     return super.close(options);
   }
 

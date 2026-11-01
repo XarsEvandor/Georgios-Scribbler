@@ -39,9 +39,9 @@ const TYPE_LABELS = {
 /** Edits the companion's config. Secrets go straight to the companion and never into Foundry settings. */
 export class CompanionConfig extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
-    id: "georges-scribbler-config",
+    id: "georgios-scribbler-config",
     tag: "form",
-    classes: ["georges-scribbler", "gs-config"],
+    classes: ["georgios-scribbler", "gs-config"],
     window: { title: "GS.Config.Title", icon: "fa-solid fa-server", resizable: true },
     position: { width: 640, height: 760 },
     form: { handler: CompanionConfig.#onSubmit, closeOnSubmit: false, submitOnChange: false },

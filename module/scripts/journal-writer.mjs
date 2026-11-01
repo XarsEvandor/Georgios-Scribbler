@@ -348,7 +348,7 @@ export class JournalWriter {
       if (["new", "advanced"].includes(t.status)) openThreads.push(`<li>${this.resolveLinks(escapeHTML(t.thread))} (${escapeHTML(t.status)})</li>`);
     }
 
-    const note = "<p class=\"gs-meta\"><em>George's Scribbler rebuilds this journal after every session and review. Edit the linked journals instead.</em></p>";
+    const note = "<p class=\"gs-meta\"><em>Georgios Scribbler rebuilds this journal after every session and review. Edit the linked journals instead.</em></p>";
     const pages = [
       { key: "sessions", name: "Sessions", html: `${note}<ul>${sessionRows.join("") || "<li>None yet.</li>"}</ul>` },
       { key: "quests", name: "Quests & Threads", html: `${note}${statusGroup(byType("quest"), ["open", "advanced", "completed", "failed"]) || "<p>No quests yet.</p>"}`

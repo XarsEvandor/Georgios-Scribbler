@@ -120,3 +120,19 @@ def test_session_file_survives_concurrent_reads(tmp_path):
             t.join()
     assert not errors, errors[:3]
     assert store.get(s.id).title == "t299"
+
+
+def test_old_data_folder_moves_to_the_new_name(tmp_path, monkeypatch):
+    from scribbler.config import default_data_dir
+    monkeypatch.delenv("GS_DATA_DIR", raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    old = tmp_path / "GeorgesScribbler"
+    (old / "models").mkdir(parents=True)
+    (old / "config.json").write_text('{"server": {"token": "kept"}}', encoding="utf-8")
+    new = default_data_dir()
+    assert new == tmp_path / "GeorgiosScribbler"
+    assert not old.exists() and (new / "models").is_dir()
+    assert Config(new).token == "kept"
+    # With both present, nothing moves.
+    old.mkdir()
+    assert default_data_dir() == new and old.exists()

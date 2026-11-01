@@ -18,8 +18,8 @@ const STATUS_LABELS = {
 /** The GM's control room: record, process, publish, review. */
 export class ControlPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
-    id: "georges-scribbler-panel",
-    classes: ["georges-scribbler", "gs-panel"],
+    id: "georgios-scribbler-panel",
+    classes: ["georgios-scribbler", "gs-panel"],
     window: { title: "GS.Panel.Title", icon: "fa-solid fa-feather-pointed", resizable: true },
     position: { width: 600, height: 720 },
     actions: {

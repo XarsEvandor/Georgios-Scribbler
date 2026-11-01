@@ -20,7 +20,7 @@ def setup(tmp_path, monkeypatch):
 
 def test_page_and_local_overview(setup):
     cfg, c = setup
-    assert "George's Scribbler" in c.get("/").text
+    assert "Georgios Scribbler" in c.get("/").text
     assert c.get("/pair/abc").status_code == 200
     view = c.get("/local/overview").json()
     assert view["token"] == cfg.token

@@ -1,5 +1,5 @@
 <div class="gs-body gs-scroll gs-wizard">
-  <p class="gs-meta">George's Scribbler has two parts: this module, and a companion app on this computer that turns
+  <p class="gs-meta">Georgios Scribbler has two parts: this module, and a companion app on this computer that turns
     the table's voices into text and writes the notes. Work down the list; each step turns green when it's done.</p>
   {{#if error}}<div class="gs-callout gs-bad">{{error}}</div>{{/if}}
 
@@ -10,10 +10,10 @@
     <p>The companion {{health.version}} is running on this PC.</p>
     {{else}}
     <p>Install it on this computer (Windows 10 or 11). The installer fetches Python, the libraries and the speech
-      model that suits this PC (about 5.5 GB with an NVIDIA card), adds George's Scribbler to the Start menu, and
+      model that suits this PC (about 5.5 GB with an NVIDIA card), adds Georgios Scribbler to the Start menu, and
       opens its page when it's done.</p>
     <div class="gs-row"><button type="button" class="gs-primary" data-action="download"><i class="fa-solid fa-download"></i> Download the installer</button></div>
-    <p class="gs-meta">Double-click <code>Setup-GeorgesScribbler.cmd</code> once it downloads. If the browser asks, choose
+    <p class="gs-meta">Double-click <code>Setup-GeorgiosScribbler.cmd</code> once it downloads. If the browser asks, choose
       <strong>Keep</strong>. If Windows asks, choose <strong>Run</strong>, or <strong>More info &rsaquo; Run anyway</strong> on a blue screen.</p>
     <details class="gs-more">
       <summary>Or install from PowerShell</summary>
@@ -21,7 +21,7 @@
         <button type="button" data-action="copy" data-text="{{installCommand}}" data-tooltip="Copy"><i class="fa-solid fa-copy"></i></button></div>
     </details>
     <p class="gs-meta"><i class="fa-solid fa-spinner fa-spin"></i> Looking for the companion at {{url}}. Already installed?
-      Start <strong>George's Scribbler</strong> from the Start menu and this step turns green by itself.</p>
+      Start <strong>Georgios Scribbler</strong> from the Start menu and this step turns green by itself.</p>
     <p class="gs-meta">If your browser asks whether this site may connect to apps or devices on this computer, choose <strong>Allow</strong>.</p>
     {{/if}}
   </section>

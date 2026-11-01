@@ -24,7 +24,7 @@ from .llm.claude_cli import find_claude_binary
 
 log = logging.getLogger(__name__)
 
-REPO = "XarsEvandor/Georges-Scribbler"
+REPO = "XarsEvandor/Georgios-Scribbler"
 MANIFEST_URL = f"https://github.com/{REPO}/releases/latest/download/module.json"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 NEW_CONSOLE = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
@@ -290,7 +290,7 @@ class ClaudeStatus:
 # ---- start with Windows ----------------------------------------------------
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-RUN_VALUE = "GeorgesScribbler"
+RUN_VALUE = "GeorgiosScribbler"
 
 
 def app_launcher() -> str | None:

@@ -1,4 +1,4 @@
-# George's Scribbler
+# Georgios Scribbler
 
 A Foundry VTT module plus a companion app on the GM's PC. Together they:
 
@@ -22,15 +22,15 @@ You need:
 
 Setup takes about 15 minutes, most of it downloads.
 
-1. **Install the companion on the GM's PC.** Download [**Setup-GeorgesScribbler.cmd**](https://github.com/XarsEvandor/Georges-Scribbler/releases/latest/download/Setup-GeorgesScribbler.cmd) and double-click it. If the browser asks, choose *Keep*. If Windows asks, choose *Run*, or *More info › Run anyway* on a blue screen.
+1. **Install the companion on the GM's PC.** Download [**Setup-GeorgiosScribbler.cmd**](https://github.com/XarsEvandor/Georgios-Scribbler/releases/latest/download/Setup-GeorgiosScribbler.cmd) and double-click it. If the browser asks, choose *Keep*. If Windows asks, choose *Run*, or *More info › Run anyway* on a blue screen.
 
    Prefer PowerShell? Paste this instead:
 
    ```powershell
-   irm https://github.com/XarsEvandor/Georges-Scribbler/releases/latest/download/install.ps1 | iex
+   irm https://github.com/XarsEvandor/Georgios-Scribbler/releases/latest/download/install.ps1 | iex
    ```
 
-   The installer fetches Python and the libraries, then downloads the speech model that suits your PC (the best one, 3.1 GB, on an NVIDIA card with 6 GB or more) and the assistant's search model. That comes to about 5.5 GB on an NVIDIA PC. It adds George's Scribbler to the Start menu and desktop, starts it with Windows, and opens its page in your browser. It needs no administrator rights.
+   The installer fetches Python and the libraries, then downloads the speech model that suits your PC (the best one, 3.1 GB, on an NVIDIA card with 6 GB or more) and the assistant's search model. That comes to about 5.5 GB on an NVIDIA PC. It adds Georgios Scribbler to the Start menu and desktop, starts it with Windows, and opens its page in your browser. It needs no administrator rights.
 
 2. **Finish on the companion's page.** Click **Sign in to Claude**. If Claude Code isn't on the PC yet, **Install Claude Code** runs Anthropic's official installer and signs you in. The page also lets you switch to a faster or lighter speech model.
 
@@ -39,29 +39,31 @@ Setup takes about 15 minutes, most of it downloads.
 3. **Install the module in Foundry.** On Foundry's setup screen, open **Add-on Modules › Install Module**, paste this into **Manifest URL** and click **Install**:
 
    ```
-   https://github.com/XarsEvandor/Georges-Scribbler/releases/latest/download/module.json
+   https://github.com/XarsEvandor/Georgios-Scribbler/releases/latest/download/module.json
    ```
 
-4. **Turn it on in your world.** Launch the world, open **Game Settings › Manage Modules**, tick **George's Scribbler** and save. The setup wizard opens for the GM. Click **Connect**, then **Allow** in the small window that pops up. Pick your table's languages. Done.
+4. **Turn it on in your world.** Launch the world, open **Game Settings › Manage Modules**, tick **Georgios Scribbler** and save. The setup wizard opens for the GM. Click **Connect**, then **Allow** in the small window that pops up. Pick your table's languages. Done.
 
 5. **Players install nothing.** When you start recording, each player's browser asks to use their microphone. Their browsers only allow that on an `https://` address; see [Players' microphones need HTTPS](#players-microphones-need-https).
 
-Reopen the wizard any time with the **Setup** button in the panel, or under **Configure Settings › George's Scribbler › Open the setup wizard**.
+Reopen the wizard any time with the **Setup** button in the panel, or under **Configure Settings › Georgios Scribbler › Open the setup wizard**.
 
 ### Updating
 
 - **Companion:** run the installer again. It keeps your sessions, settings and models.
 - **Module:** Foundry's **Add-on Modules** tab shows the update.
 
+**Coming from George's Scribbler 0.2.0?** That was this project's old name. Run the new installer: it removes the old program, shortcuts and entries, and moves your data from `%LOCALAPPDATA%\GeorgesScribbler` to `%LOCALAPPDATA%\GeorgiosScribbler`. In Foundry, install the module from the manifest URL above, turn on **Georgios Scribbler** and turn off **George's Scribbler** in each world. The first time the GM loads a world, Georgios Scribbler moves its settings, Chronicle links and Shelf records over. Then uninstall George's Scribbler from **Add-on Modules**.
+
 ### Uninstalling
 
-Open **Settings › Apps › Installed apps**, find **George's Scribbler** and click **Uninstall**, or use **Uninstall George's Scribbler** in the Start menu. It closes the companion and removes:
+Open **Settings › Apps › Installed apps**, find **Georgios Scribbler** and click **Uninstall**, or use **Uninstall Georgios Scribbler** in the Start menu. It closes the companion and removes:
 
-- the program folder, `%LOCALAPPDATA%\GeorgesScribbler\app`, with its Python, libraries and download cache,
+- the program folder, `%LOCALAPPDATA%\GeorgiosScribbler\app`, with its Python, libraries and download cache,
 - the Start menu and desktop shortcuts,
 - the start-with-Windows entry and the entry in Settings › Apps.
 
-Then it asks whether to delete your data too, and shows how much space that frees: recordings, transcripts, notes, settings and the speech models. Choose **Yes** and the whole `%LOCALAPPDATA%\GeorgesScribbler` folder goes, leaving nothing of George's Scribbler on the PC. Choose **No** to keep the data for a later reinstall. Journals already in Foundry stay either way.
+Then it asks whether to delete your data too, and shows how much space that frees: recordings, transcripts, notes, settings and the speech models. Choose **Yes** and the whole `%LOCALAPPDATA%\GeorgiosScribbler` folder goes, leaving nothing of Georgios Scribbler on the PC. Choose **No** to keep the data for a later reinstall. Journals already in Foundry stay either way.
 
 Two things belong to other programs, so the uninstaller leaves them:
 
@@ -74,10 +76,10 @@ A Foundry module runs inside the browser. It can't record other apps, run Whispe
 
 The companion waits behind the feather icon by the clock. Right-click it to open its page, open the log, turn off *Start with Windows*, or quit.
 
-Everything lives in one folder, `%LOCALAPPDATA%\GeorgesScribbler`:
+Everything lives in one folder, `%LOCALAPPDATA%\GeorgiosScribbler`:
 
 ```
-GeorgesScribbler\
+GeorgiosScribbler\
   app\            the program: its own Python, the libraries, uv and the uninstaller
   config.json     settings and API keys (Foundry never sees the keys)
   sessions\       transcripts and notes
@@ -102,10 +104,10 @@ Without HTTPS you can still record: your mic works, and the **Discord capture** 
 
 ## Running a session
 
-1. Check that the feather icon sits by the clock. Open the **George's Scribbler** panel from the buttons at the top of the Journal sidebar.
+1. Check that the feather icon sits by the clock. Open the **Georgios Scribbler** panel from the buttons at the top of the Journal sidebar.
 2. Click **Start recording**. Each player gets a consent prompt with a microphone list (they can choose *Always allow in this world*), and a banner at the top of the screen with **Pause** and a microphone button. Pausing turns their mic off completely.
 
-   **Microphones:** each player records from their own Foundry tab while you all talk on Discord, so every line is attributed to the right player. They should pick the microphone they use on Discord: in the consent prompt, with the microphone button on the banner (it switches at once, mid-session too), or ahead of time under **Configure Settings › George's Scribbler › Choose microphone**. The picker shows a level bar that moves when they talk. Your panel shows which microphone each player is on.
+   **Microphones:** each player records from their own Foundry tab while you all talk on Discord, so every line is attributed to the right player. They should pick the microphone they use on Discord: in the consent prompt, with the microphone button on the banner (it switches at once, mid-session too), or ahead of time under **Configure Settings › Georgios Scribbler › Choose microphone**. The picker shows a level bar that moves when they talk. Your panel shows which microphone each player is on.
 3. The panel shows each player's mic state and when their last audio arrived. A red "last audio" time means a player's audio stopped arriving.
 4. **Discord capture (optional):** tick *Also record the Discord app on this PC* for anyone who can't record from Foundry (a phone player, someone who declined). The companion records only Discord's audio, so your music stays out. Speech already on a player's own track gets removed, and only the missing voices remain.
 5. While you play, the companion transcribes everyone's audio and deletes each piece of audio once it's transcribed, so a five-hour session never piles up on disk. With **Live transcript** on (Configure Settings), it transcribes about every 30 seconds and the panel and assistant keep up with the table. With it off, it transcribes every 10 minutes. The panel shows how far it has got.
@@ -127,7 +129,7 @@ The assistant answers in whatever language you write to it. Search works across 
 To find the best setting for your table, record 30 seconds of yourselves talking (Windows Voice Recorder works) and run this in PowerShell:
 
 ```powershell
-& "$env:LOCALAPPDATA\GeorgesScribbler\app\env\Scripts\scribbler.exe" try-languages "C:\path\to\recording.m4a" --main el --second en
+& "$env:LOCALAPPDATA\GeorgiosScribbler\app\env\Scripts\scribbler.exe" try-languages "C:\path\to\recording.m4a" --main el --second en
 ```
 
 It prints the recording transcribed three ways: auto-detect, Greek only, and Greek plus English mixed.
@@ -179,7 +181,7 @@ API keys are stored only in the companion's config. Foundry never sees them.
 
 **Claude subscription:** the companion runs the Claude Code CLI you're signed into, in headless mode (`claude -p --safe-mode`, no tools). It finds a standalone install or the copy inside the VS Code extension. It never reads or copies your login. Heavy use draws on the same usage limits as the rest of your Claude use; a 4-hour session's notes take one large request.
 
-**Local model file:** download a Windows CUDA build of llama.cpp from its GitHub releases. Either put `llama-server.exe` on your PATH, unzip it into `%LOCALAPPDATA%\GeorgesScribbler\llama.cpp\`, or set its path in the backend settings. With 12 GB of VRAM, an 8B to 14B instruct model at Q4_K_M fits. The companion unloads Whisper before local note-writing to free memory. Long sessions get split into parts and merged, so a small context window still works, but notes from a small local model come out thinner than Claude's.
+**Local model file:** download a Windows CUDA build of llama.cpp from its GitHub releases. Either put `llama-server.exe` on your PATH, unzip it into `%LOCALAPPDATA%\GeorgiosScribbler\llama.cpp\`, or set its path in the backend settings. With 12 GB of VRAM, an 8B to 14B instruct model at Q4_K_M fits. The companion unloads Whisper before local note-writing to free memory. Long sessions get split into parts and merged, so a small context window still works, but notes from a small local model come out thinner than Claude's.
 
 ## DM Assistant
 
@@ -225,22 +227,22 @@ The Shelf refuses to move a player's character or the active scene. Before anyth
 
 ## Troubleshooting
 
-- **"Can't reach the companion":** start **George's Scribbler** from the Start menu and look for the feather icon by the clock. The setup wizard turns green once it answers.
+- **"Can't reach the companion":** start **Georgios Scribbler** from the Start menu and look for the feather icon by the clock. The setup wizard turns green once it answers.
 - **The browser asks whether the site may connect to apps or devices on this computer:** choose *Allow*. That's Foundry reaching the companion.
-- **Connect opens no window:** allow pop-ups for your Foundry address, or click *Open that window again* in the wizard. As a last resort, copy the token from the companion's page (*More options › Show pairing token*) into **Configure Settings › George's Scribbler › Companion pairing token**.
+- **Connect opens no window:** allow pop-ups for your Foundry address, or click *Open that window again* in the wizard. As a last resort, copy the token from the companion's page (*More options › Show pairing token*) into **Configure Settings › Georgios Scribbler › Companion pairing token**.
 - **"Not connected" after it worked before:** someone clicked *Disconnect every Foundry browser* on the companion's page. Click **Connect** in the wizard again.
 - **A player shows "Needs HTTPS":** see [the HTTPS section](#players-microphones-need-https).
-- **The model download stopped partway:** the companion's page offers it again, or run `& "$env:LOCALAPPDATA\GeorgesScribbler\app\env\Scripts\scribbler.exe" download-models`.
-- **Check the setup from PowerShell:** `& "$env:LOCALAPPDATA\GeorgesScribbler\app\env\Scripts\scribbler.exe" doctor` reports the GPU, the Claude CLI and the configured backends.
+- **The model download stopped partway:** the companion's page offers it again, or run `& "$env:LOCALAPPDATA\GeorgiosScribbler\app\env\Scripts\scribbler.exe" download-models`.
+- **Check the setup from PowerShell:** `& "$env:LOCALAPPDATA\GeorgiosScribbler\app\env\Scripts\scribbler.exe" doctor` reports the GPU, the Claude CLI and the configured backends.
 - **Logs:** right-click the feather icon › *Open log*.
 
 ## Development
 
 ```
-georges-scribbler/
+georgios-scribbler/
   module/      the Foundry module (Foundry 13)
   companion/   the Python companion (FastAPI, faster-whisper, local search index, tray app, setup page)
-  installer/   install.ps1 and the double-click Setup-GeorgesScribbler.cmd
+  installer/   install.ps1 and the double-click Setup-GeorgiosScribbler.cmd
   tools/       build_release.py
 ```
 
@@ -255,7 +257,7 @@ uv run scribbler serve    # console; or: uv run scribbler-app for the tray versi
 Link the module into Foundry instead of installing it:
 
 ```powershell
-cmd /c mklink /J "$env:LOCALAPPDATA\FoundryVTT\Data\modules\georges-scribbler" "$PWD\module"
+cmd /c mklink /J "$env:LOCALAPPDATA\FoundryVTT\Data\modules\georgios-scribbler" "$PWD\module"
 ```
 
 Tests:
@@ -267,6 +269,6 @@ uv run python scripts/make_synthetic_session.py    # 3-speaker test session from
 node ..\module\test\smoke.test.mjs                 # module import graph and helpers
 ```
 
-`installer\Setup-GeorgesScribbler.cmd` run from a checkout installs that checkout's companion.
+`installer\Setup-GeorgiosScribbler.cmd` run from a checkout installs that checkout's companion.
 
 **Releasing:** set the same version in `module/module.json`, `companion/pyproject.toml` and `companion/src/scribbler/__init__.py`, then push a tag such as `v0.2.1`. The Release workflow builds the module zip, the companion zip and the installer, and publishes them with a manifest whose download link points at that version. `python tools/build_release.py 0.2.1` builds the same files into `dist/` locally.

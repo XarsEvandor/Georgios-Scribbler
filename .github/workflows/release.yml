@@ -22,6 +22,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" \
-            dist/module.json dist/georges-scribbler.zip dist/georges-scribbler-companion.zip \
-            dist/install.ps1 dist/Setup-GeorgesScribbler.cmd \
-            --title "George's Scribbler $GITHUB_REF_NAME" --notes-file dist/RELEASE_NOTES.md
+            dist/module.json dist/georgios-scribbler.zip dist/georgios-scribbler-companion.zip \
+            dist/install.ps1 dist/Setup-GeorgiosScribbler.cmd \
+            --title "Georgios Scribbler $GITHUB_REF_NAME" --notes-file dist/RELEASE_NOTES.md

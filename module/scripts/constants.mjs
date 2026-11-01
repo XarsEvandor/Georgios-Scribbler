@@ -1,4 +1,4 @@
-export const MODULE_ID = "georges-scribbler";
+export const MODULE_ID = "georgios-scribbler";
 export const SOCKET = `module.${MODULE_ID}`;
 export const TEMPLATES = `modules/${MODULE_ID}/templates`;
 
