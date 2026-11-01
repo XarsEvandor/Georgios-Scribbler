@@ -1,0 +1,27 @@
+name: Release
+
+# Push a tag like v0.2.0 to publish the module, the companion and the installer.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the release files
+        run: python3 tools/build_release.py "${GITHUB_REF_NAME#v}"
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/module.json dist/georges-scribbler.zip dist/georges-scribbler-companion.zip \
+            dist/install.ps1 dist/Setup-GeorgesScribbler.cmd \
+            --title "George's Scribbler $GITHUB_REF_NAME" --notes-file dist/RELEASE_NOTES.md
