@@ -89,8 +89,20 @@ def attach_setup(app: FastAPI, svc, auth) -> None:
         }
         if local:
             view.update(data_dir=str(config.data_dir), pending=pairing.pending(), token=config.token,
-                        can_autostart=bool(onboarding.app_launcher()))
+                        can_autostart=bool(onboarding.app_launcher()), usage=usage_view())
         return view
+
+    def usage_view() -> dict:
+        summary = svc.usage.summary()
+        for run in summary["runs"]:
+            run["session"] = None
+            if run.get("session_id"):
+                try:
+                    s = svc.store.get(run["session_id"])
+                    run["session"] = f"Session {s.number}" + (f": {s.title}" if s.title else "")
+                except KeyError:  # deleted since
+                    pass
+        return summary
 
     # ---- shared setup actions ---------------------------------------------
 

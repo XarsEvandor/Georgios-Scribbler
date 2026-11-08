@@ -1,5 +1,5 @@
 import { companion } from "../companion.mjs";
-import { MODULE_ID, TEMPLATES, escapeHTML } from "../constants.mjs";
+import { MODULE_ID, TEMPLATES, escapeHTML, usageLabel } from "../constants.mjs";
 import { JournalWriter } from "../journal-writer.mjs";
 import { setting, setSetting } from "../settings.mjs";
 import { describeCounts, inventoryText, resolveTargets } from "../shelf.mjs";
@@ -9,6 +9,11 @@ import { recoverWithConfirm, shelveWithConfirm } from "./shelf-app.mjs";
 const SHELF_INTENT = /\b(shel(f|ve|ved|ves|ving)|unshel\w*|archiv\w*|put .{0,80}\baway|pack .{0,40}\b(up|away)|store\b|stash|recover|restore|bring .{0,80}\bback|take .{0,80}\bout)/i;
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+
+/** The companion reports input, cache and output tokens separately; the window shows their sum. */
+function totalUsage(u) {
+  return u ? { total: (u.input ?? 0) + (u.cache_write ?? 0) + (u.cache_read ?? 0) + (u.output ?? 0) } : null;
+}
 
 export const DEFAULT_PRESETS = [
   { name: "Campaign assistant", prompt: "" },
@@ -147,7 +152,7 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
       }).then(r => { final ??= r.done; });
       this.messages.push({
         role: "assistant", content: this.streaming.text, html: final?.html, proposals: final?.proposals ?? [], actions: final?.actions ?? [],
-        sources: this.streaming.sources ?? []
+        sources: this.streaming.sources ?? [], tokens: usageLabel(totalUsage(final?.usage))
       });
     } catch (err) {
       if (err.name !== "AbortError") {

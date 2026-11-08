@@ -86,9 +86,9 @@ class LlamaServerProvider(OpenAICompatProvider):
         self.ensure_running()
         return super().complete(system, prompt, schema=schema, max_tokens=max_tokens)
 
-    def stream(self, system, messages, *, max_tokens=8000):
+    def stream(self, system, messages, *, max_tokens=8000, on_usage=None):
         self.ensure_running()
-        yield from super().stream(system, messages, max_tokens=max_tokens)
+        yield from super().stream(system, messages, max_tokens=max_tokens, on_usage=on_usage)
 
     def close(self) -> None:
         if self._proc and self._proc.poll() is None:

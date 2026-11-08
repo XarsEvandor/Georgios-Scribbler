@@ -20,6 +20,7 @@ from .llm import LLMError, Registry
 from .notes import generate_notes, render_journal
 from .sessions import Participant, SessionStore, now_ms
 from .transcribe import Transcriber, transcribe_session
+from .usage import UsageLog
 
 log = logging.getLogger(__name__)
 
@@ -66,6 +67,7 @@ class Services:
         self.registry = Registry(config)
         self.transcriber = Transcriber(config)
         self.jobs = JobRunner()
+        self.usage = UsageLog(config.data_dir / "usage.jsonl")
         self.extra: dict[str, Any] = {}
 
 
@@ -138,6 +140,10 @@ def create_app(config: Config | None = None) -> FastAPI:
                 "whisper": config.get("whisper"), "jobs": svc.jobs.busy(),
                 "features": sorted(svc.extra.keys())}
 
+    @app.get("/api/usage", dependencies=[Depends(auth)])
+    def usage():
+        return svc.usage.summary()
+
     @app.get("/api/languages")
     def languages():
         from .languages import LANGUAGES, MIXED_STYLE
@@ -158,6 +164,7 @@ def create_app(config: Config | None = None) -> FastAPI:
         t = time.time()
         result = provider.complete("You are a test endpoint.", "Reply with exactly: Georgios Scribbler ready.",
                                    max_tokens=50)
+        svc.usage.recorder("test", provider)(result.usage)
         return {"ok": True, "text": result.text.strip(), "seconds": round(time.time() - t, 1),
                 "provider": provider.describe()}
 
@@ -172,6 +179,7 @@ def create_app(config: Config | None = None) -> FastAPI:
         view["has_journal"] = (svc.store.dir(session_id) / "journal.json").exists()
         live = svc.extra.get("live")
         view["transcription"] = live.stats(session_id) if live else None
+        view["usage"] = svc.usage.for_session(session_id)
         return view
 
     @app.get("/api/sessions", dependencies=[Depends(auth)])
@@ -257,7 +265,8 @@ def create_app(config: Config | None = None) -> FastAPI:
                 store.update(session_id, status="generating", error=None)
                 session = store.get(session_id).model_dump()
                 notes = generate_notes(provider, context, session, transcript_path.read_text(encoding="utf-8"),
-                                       progress=progress("notes", 0.0, 1.0), language=notes_language(config))
+                                       progress=progress("notes", 0.0, 1.0), language=notes_language(config),
+                                       on_usage=svc.usage.recorder("notes", provider, session_id))
                 store.write_json(session_id, "notes.json", notes.model_dump())
                 transcript = store.read_json(session_id, "transcript.json", {})
                 store.write_json(session_id, "journal.json", render_journal(session, notes, transcript))

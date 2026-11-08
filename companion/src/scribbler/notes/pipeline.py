@@ -17,11 +17,14 @@ log = logging.getLogger(__name__)
 OUTPUT_RESERVE = 12_000
 
 
-def _call(provider: Provider, system: str, prompt: str, schema: dict, model_cls, retries: int = 1):
+def _call(provider: Provider, system: str, prompt: str, schema: dict, model_cls, retries: int = 1,
+          on_usage: Callable[[dict], None] | None = None):
     last: Exception | None = None
     for attempt in range(retries + 1):
         try:
             result = provider.complete(system, prompt, schema=schema)
+            if on_usage:  # before validating: a reply that fails validation still used tokens
+                on_usage(result.usage)
             return model_cls.model_validate(result.data)
         except (ValidationError, LLMError, TypeError) as exc:
             last = exc
@@ -85,7 +88,8 @@ def merge_parts(parts: list[SessionNotes], synthesis: Synthesis) -> SessionNotes
 
 
 def generate_notes(provider: Provider, context: dict, session: dict, transcript_text: str,
-                   progress: Callable[[float, str], None] | None = None, language: str = "") -> SessionNotes:
+                   progress: Callable[[float, str], None] | None = None, language: str = "",
+                   on_usage: Callable[[dict], None] | None = None) -> SessionNotes:
     rule = notes_language_rule(language)
     notes_system = f"{NOTES_SYSTEM}\n\n{rule}"
     synthesis_system = f"{SYNTHESIS_SYSTEM}\n\n{rule}"
@@ -94,7 +98,7 @@ def generate_notes(provider: Provider, context: dict, session: dict, transcript_
     if estimate_tokens(full_prompt) <= budget:
         if progress:
             progress(0.1, f"Writing notes with {provider.describe()}")
-        return _call(provider, notes_system, full_prompt, notes_schema(), SessionNotes)
+        return _call(provider, notes_system, full_prompt, notes_schema(), SessionNotes, on_usage=on_usage)
 
     # Too long for this backend's context: notes per chunk, then one merge pass.
     overhead = estimate_tokens(notes_prompt(context, session, ""))
@@ -106,9 +110,9 @@ def generate_notes(provider: Provider, context: dict, session: dict, transcript_
         if progress:
             progress(0.1 + 0.75 * (i - 1) / len(chunks), f"Writing notes, part {i} of {len(chunks)}")
         parts.append(_call(provider, notes_system, notes_prompt(context, session, chunk, (i, len(chunks))),
-                           notes_schema(), SessionNotes))
+                           notes_schema(), SessionNotes, on_usage=on_usage))
     if progress:
         progress(0.9, "Merging parts")
     synthesis = _call(provider, synthesis_system, synthesis_prompt(context, session, [p.model_dump() for p in parts]),
-                      synthesis_schema(), Synthesis)
+                      synthesis_schema(), Synthesis, on_usage=on_usage)
     return merge_parts(parts, synthesis)

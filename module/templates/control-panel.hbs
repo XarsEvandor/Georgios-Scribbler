@@ -92,7 +92,7 @@
     <article class="gs-session gs-status-{{statusClass}}">
       <div class="gs-session-head">
         <strong>S{{number}}</strong> <span>{{title}}</span>
-        <span class="gs-meta">{{date}} · {{tracks}} tracks{{#unless purged}} · {{sizeMb}} MB{{/unless}}</span>
+        <span class="gs-meta">{{date}} · {{tracks}} tracks{{#unless purged}} · {{sizeMb}} MB{{/unless}}{{#if tokens}} · <span title="{{tokensDetail}}">{{tokens}}</span>{{/if}}</span>
         <span class="gs-pill gs-{{statusClass}}">{{status}}</span>
       </div>
       {{#if busy}}

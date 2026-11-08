@@ -42,6 +42,19 @@ export function escapeHTML(text) {
   return String(text ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
+/** Token counts the way the companion page shows them: 950, 12.3k, 182k, 1.24M. */
+export function formatTokens(n) {
+  if (n < 1000) return String(n);
+  if (n < 1e6) return `${(n / 1e3).toFixed(n < 1e4 ? 1 : 0)}k`;
+  return `${(n / 1e6).toFixed(2)}M`;
+}
+
+/** One-line token summary of a usage block from the companion, or null. */
+export function usageLabel(usage) {
+  if (!usage?.total) return null;
+  return `${formatTokens(usage.total)} tokens`;
+}
+
 export function stripHTML(html) {
   const div = document.createElement("div");
   div.innerHTML = html ?? "";

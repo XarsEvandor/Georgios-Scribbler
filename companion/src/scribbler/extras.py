@@ -13,6 +13,7 @@ from . import assistant as asst
 from .capture import LoopbackCapture, list_audio_apps
 from .progressive import Progressive
 from .rag import Embedder, Indexer, RagStore
+from .usage import normalize as normalize_usage
 
 log = logging.getLogger(__name__)
 
@@ -147,14 +148,22 @@ def attach(app: FastAPI, svc, auth) -> None:
         messages = asst.build_messages(body.messages, asst.context_block(hits, {}), asst.live_block(lines),
                                        body.inventory)
 
+        record = svc.usage.recorder("assistant", provider, body.session_id)
+        used: list[dict] = []
+
+        def on_usage(raw: dict) -> None:
+            used.append(raw)
+            record(raw)
+
         def stream():
             yield sse("sources", sources)
             parts: list[str] = []
             try:
-                for piece in provider.stream(system, messages):
+                for piece in provider.stream(system, messages, on_usage=on_usage):
                     parts.append(piece)
                     yield sse("text", {"text": piece})
-                yield sse("done", asst.postprocess("".join(parts), sources))
+                tokens = normalize_usage(used[-1]) if used else None
+                yield sse("done", {**asst.postprocess("".join(parts), sources), "usage": tokens})
             except Exception as exc:
                 log.exception("assistant failed")
                 yield sse("error", {"message": str(exc)})

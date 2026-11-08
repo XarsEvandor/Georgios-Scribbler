@@ -95,6 +95,7 @@
 .gs-assistant .gs-streaming .gs-text { white-space: pre-wrap; }
 .gs-assistant .gs-typing { color: var(--gs-muted); animation: gs-pulse 1.2s infinite; }
 .gs-assistant .gs-sources { font-size: 0.85em; margin-top: 0.4rem; }
+.gs-assistant .gs-tokens { display: block; margin-top: 0.4rem; }
 .gs-assistant .gs-sources ol { margin: 0.25rem 0 0; padding-left: 1.3rem; }
 .gs-assistant .gs-cite { font-size: 0.8em; vertical-align: super; color: var(--gs-accent); cursor: help; }
 .gs-assistant .gs-draft { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.4rem; font-size: 0.9em; }

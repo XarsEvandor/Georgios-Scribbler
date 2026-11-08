@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from typing import Iterator
+from typing import Callable, Iterator
 
 import httpx
 
@@ -73,9 +73,14 @@ class OpenAICompatProvider(Provider):
         except (KeyError, IndexError) as exc:
             raise LLMError(f"Unexpected response shape: {str(out)[:300]}") from exc
         data = parse_json_loose(text) if schema else None
-        return LLMResult(text=text, data=data, usage=out.get("usage") or {})
+        return LLMResult(text=text, data=data, usage=self._usage(out))
 
-    def stream(self, system: str, messages: list[Message], *, max_tokens: int = 8000) -> Iterator[str]:
+    def _usage(self, payload: dict) -> dict:
+        usage = payload.get("usage") or {}
+        return {**usage, "model": payload.get("model") or self.model_name()} if usage else {}
+
+    def stream(self, system: str, messages: list[Message], *, max_tokens: int = 8000,
+               on_usage: Callable[[dict], None] | None = None) -> Iterator[str]:
         if not self.base_url():
             raise LLMError("No base URL configured for this provider.")
         body = {
@@ -91,6 +96,7 @@ class OpenAICompatProvider(Provider):
                 if r.status_code >= 400:
                     r.read()
                     raise LLMError(f"{self.base_url()} returned {r.status_code}: {r.text[:400]}")
+                usage = {}
                 for line in r.iter_lines():
                     if not line.startswith("data:"):
                         continue
@@ -99,11 +105,18 @@ class OpenAICompatProvider(Provider):
                         break
                     try:
                         chunk = json.loads(payload)
+                    except ValueError:
+                        continue
+                    # Servers that report usage put it in the last chunk, often one without choices.
+                    usage = self._usage(chunk) or usage
+                    try:
                         delta = chunk["choices"][0].get("delta") or {}
-                    except (ValueError, KeyError, IndexError):
+                    except (KeyError, IndexError):
                         continue
                     if delta.get("content"):
                         yield delta["content"]
+                if on_usage and usage:
+                    on_usage(usage)
         except httpx.HTTPError as exc:
             raise LLMError(f"Could not reach {self.base_url()}: {exc}") from exc
 

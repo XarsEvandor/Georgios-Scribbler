@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from typing import Iterator
+from typing import Callable, Iterator
 
 import anthropic
 
@@ -10,6 +10,11 @@ from .base import LLMError, LLMResult, Message, Provider, parse_json_loose
 
 # Models that accept the server-side refusal fallback in its "default" form.
 FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-fable-5-1", "claude-sonnet-5-5"}
+
+
+def _usage(message) -> dict:
+    usage = json.loads(message.usage.to_json()) if message.usage else {}
+    return {**usage, "model": message.model} if usage else {}
 
 
 class AnthropicProvider(Provider):
@@ -64,10 +69,10 @@ class AnthropicProvider(Provider):
             raise LLMError("Claude declined this request.")
         text = "".join(b.text for b in message.content if b.type == "text")
         data = parse_json_loose(text) if schema else None
-        usage = json.loads(message.usage.to_json()) if message.usage else {}
-        return LLMResult(text=text, data=data, usage=usage)
+        return LLMResult(text=text, data=data, usage=_usage(message))
 
-    def stream(self, system: str, messages: list[Message], *, max_tokens: int = 8000) -> Iterator[str]:
+    def stream(self, system: str, messages: list[Message], *, max_tokens: int = 8000,
+               on_usage: Callable[[dict], None] | None = None) -> Iterator[str]:
         client = self._client()
         req = self._request(system, [{"role": m.role, "content": m.content} for m in messages],
                             max(max_tokens, 16000), None)
@@ -75,7 +80,10 @@ class AnthropicProvider(Provider):
             with client.beta.messages.stream(**req) as stream:
                 for text in stream.text_stream:
                     yield text
-                if stream.get_final_message().stop_reason == "refusal":
+                final = stream.get_final_message()
+                if on_usage:
+                    on_usage(_usage(final))
+                if final.stop_reason == "refusal":
                     yield "\n\n_(Claude declined to continue this answer.)_"
         except anthropic.APIStatusError as exc:
             raise LLMError(f"Anthropic API error {exc.status_code}: {exc.message}") from exc

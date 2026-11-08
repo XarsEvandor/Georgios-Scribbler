@@ -1,10 +1,12 @@
 import { companion } from "../companion.mjs";
-import { MODULE_ID, TEMPLATES, escapeHTML } from "../constants.mjs";
+import { MODULE_ID, TEMPLATES, escapeHTML, formatTokens, usageLabel } from "../constants.mjs";
 import { JournalWriter } from "../journal-writer.mjs";
 import { MicRecorder } from "../recorder.mjs";
 import { setting } from "../settings.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
+
+const USAGE_TASKS = { notes: "Notes", assistant: "Assistant questions", test: "Test" };
 
 const STATE_LABELS = {
   recording: "Recording", paused: "Paused", declined: "Declined", denied: "Mic blocked",
@@ -117,7 +119,10 @@ export class ControlPanel extends HandlebarsApplicationMixin(ApplicationV2) {
             journalUuid: JournalWriter.findSessionJournal(view.id)?.uuid ?? null,
             tracks: Object.keys(view.tracks ?? {}).length,
             sizeMb: (Object.values(view.tracks ?? {}).reduce((n, t) => n + t.bytes, 0) / 1048576).toFixed(1),
-            purged: view.audio_purged
+            purged: view.audio_purged,
+            tokens: usageLabel(view.usage?.all),
+            tokensDetail: Object.entries(view.usage ?? {}).filter(([k]) => k !== "all")
+              .map(([k, t]) => `${USAGE_TASKS[k] ?? k}: ${formatTokens(t.total)} in ${t.calls} call${t.calls === 1 ? "" : "s"}`).join(", ")
           };
         });
       } catch (err) {

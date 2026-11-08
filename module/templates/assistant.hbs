@@ -26,6 +26,7 @@
     {{#each messages}}
     <div class="gs-msg gs-{{role}}">
       <div class="gs-text">{{{html}}}</div>
+      {{#if tokens}}<span class="gs-meta gs-tokens">{{tokens}}</span>{{/if}}
       {{#if sources.length}}
       <details class="gs-sources"><summary>{{sources.length}} sources</summary>
         <ol>{{#each sources}}<li>{{#if uuid}}<a class="content-link" data-uuid="{{uuid}}" data-link><i class="fa-solid fa-book"></i> {{title}}</a>{{else}}{{title}}{{/if}}</li>{{/each}}</ol>

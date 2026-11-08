@@ -181,6 +181,23 @@ API keys are stored only in the companion's config. Foundry never sees them.
 
 **Claude subscription:** the companion runs the Claude Code CLI you're signed into, in headless mode (`claude -p --safe-mode`, no tools). It finds a standalone install or the copy inside the VS Code extension. It never reads or copies your login. Heavy use draws on the same usage limits as the rest of your Claude use; a 4-hour session's notes take one large request.
 
+### How much of your plan it uses
+
+The companion counts the tokens of every call to Claude, and to any other backend that reports them:
+
+- The companion's page (right-click the feather icon by the clock) shows the last 7 days by task, and each recent notes run and question.
+- In Foundry, every session in the panel shows its total, and every assistant answer shows its own.
+
+Claude Code adds a small helper call to every request, about 1,200 tokens on Haiku in our tests. The counts include it.
+
+Anthropic doesn't publish plan limits in tokens. To learn what a session costs on your plan:
+
+1. Open claude.ai › Settings › Usage and note the weekly percentage.
+2. Process a session and wait for its notes.
+3. Look at the percentage again, and divide the tokens of that notes run by the change.
+
+Chat and Claude Code draw on the same limit, so don't use them in between. The page also shows what the same work would cost at API prices, as Claude Code reports it. Your subscription doesn't charge you that amount.
+
 **Local model file:** download a Windows CUDA build of llama.cpp from its GitHub releases. Either put `llama-server.exe` on your PATH, unzip it into `%LOCALAPPDATA%\GeorgiosScribbler\llama.cpp\`, or set its path in the backend settings. With 12 GB of VRAM, an 8B to 14B instruct model at Q4_K_M fits. The companion unloads Whisper before local note-writing to free memory. Long sessions get split into parts and merged, so a small context window still works, but notes from a small local model come out thinner than Claude's.
 
 ## DM Assistant

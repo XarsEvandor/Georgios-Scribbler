@@ -148,6 +148,44 @@ function backgroundStep(d) {
   return step(4, "Keep it running", !!d.autostart, `<span class="pill idle">Optional</span>`, body);
 }
 
+const tokens = n => n < 1000 ? String(n) : n < 1e6 ? `${(n / 1e3).toFixed(n < 1e4 ? 1 : 0)}k` : `${(n / 1e6).toFixed(2)}M`;
+const TASKS = { notes: "Session notes", assistant: "Assistant", test: "Connection test" };
+const when = ts => new Date(ts * 1000).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+// "claude-opus-5-5" reads as "Opus 5.5"; other backends' model names stay as they are.
+const modelName = m => m.startsWith("claude-")
+  ? m.slice(7).replace(/-(\d+)-(\d+)$/, " $1.$2").replace(/-(\d+)$/, " $1").replace(/^\w/, c => c.toUpperCase()) : m;
+
+function usageCard(d) {
+  const u = d.usage;
+  if (!u) return "";
+  const week = u.last_7_days;
+  const split = t => `${tokens(t.input)} input, ${tokens(t.cache_write)} cache writes, ${tokens(t.cache_read)} cache reads,
+    ${tokens(t.output)} output`;
+  const price = t => t.cost_usd !== null ? ` Claude reports the same work at API prices as $${t.cost_usd.toFixed(2)}.` : "";
+  const tasks = Object.entries(u.by_task).map(([k, t]) =>
+    `<tr><td>${esc(TASKS[k] ?? k)}</td><td>${t.calls}</td><td class="num">${tokens(t.total)}</td></tr>`).join("");
+  const runs = u.runs.map(r => {
+    const what = r.task === "notes" ? `Notes for ${esc(r.session ?? "a deleted session")}`
+      : r.task === "assistant" ? `Question${r.session ? ` during ${esc(r.session)}` : ""}` : esc(TASKS[r.task] ?? r.task);
+    const calls = r.calls > 1 ? ` <span class="muted small">(${r.calls} calls)</span>` : "";
+    return `<tr><td class="when">${when(r.ended)}</td><td>${what}${calls}</td><td class="num">${tokens(r.total)}</td>
+      <td class="muted small">${esc(r.models.map(modelName).join(" + ") || r.provider)}</td></tr>`;
+  }).join("");
+  const body = week.calls
+    ? `<p>Last 7 days: <strong>${tokens(week.total)} tokens</strong> in ${week.calls} call${week.calls === 1 ? "" : "s"}
+        <span class="muted">(previous 7 days: ${tokens(u.previous_7_days.total)})</span>.</p>
+      <p class="small muted">${split(week)}.${price(week)}</p>
+      <table class="usage"><thead><tr><th>Last 7 days</th><th>Calls</th><th class="num">Tokens</th></tr></thead><tbody>${tasks}</tbody></table>`
+    : `<p class="muted">Nothing in the last 7 days.</p>`;
+  const recent = runs ? `<h3 style="margin-top:14px">Recent</h3>
+      <table class="usage"><thead><tr><th>When</th><th>What</th><th class="num">Tokens</th><th>Model</th></tr></thead><tbody>${runs}</tbody></table>` : "";
+  return `<section class="card"><h2>Token use</h2>${body}${recent}
+      <p class="small muted" style="margin-top:12px">To see what this is in your Claude plan: open claude.ai &rsaquo; Settings &rsaquo; Usage
+      and note the weekly percentage, process a session, then look again. Divide the tokens of that notes run by the change.
+      Chat and Claude Code count against the same limit, so don't use them in between.</p>
+    </section>`;
+}
+
 function pendingCards(d) {
   return (d.pending ?? []).map(p => `<section class="card attention">
       <h2>Foundry wants to connect</h2>
@@ -180,7 +218,8 @@ function render() {
   if (!d || pairId) return;
   document.getElementById("sub").textContent = `Companion ${d.version}, running on this PC`;
   const err = ui.error ? `<section class="card"><p class="error">${esc(ui.error)}</p></section>` : "";
-  $app.innerHTML = pendingCards(d) + err + speechStep(d) + claudeStep(d) + foundryStep(d) + backgroundStep(d) + advanced(d);
+  $app.innerHTML = pendingCards(d) + err + speechStep(d) + claudeStep(d) + foundryStep(d) + backgroundStep(d) + usageCard(d)
+    + advanced(d);
 }
 
 async function refresh() {

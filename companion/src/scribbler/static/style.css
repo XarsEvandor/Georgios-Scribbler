@@ -139,6 +139,12 @@ ol.how li { margin: 4px 0; }
 details summary { cursor: pointer; font-weight: 600; }
 details[open] summary { margin-bottom: 8px; }
 
+table.usage { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
+table.usage th, table.usage td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.usage th { color: var(--muted); font-weight: 600; font-size: 13px; }
+table.usage .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.usage .when { white-space: nowrap; }
+
 .pair-origin { font-size: 20px; font-weight: 700; overflow-wrap: anywhere; margin: 8px 0; }
 .center { text-align: center; }
 .error { color: var(--bad); }

@@ -5,7 +5,7 @@ import copy
 import json
 import re
 from dataclasses import dataclass, field
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
 
 
 class LLMError(RuntimeError):
@@ -43,7 +43,9 @@ class Provider:
                  max_tokens: int = 32000) -> LLMResult:
         raise NotImplementedError
 
-    def stream(self, system: str, messages: list[Message], *, max_tokens: int = 8000) -> Iterator[str]:
+    def stream(self, system: str, messages: list[Message], *, max_tokens: int = 8000,
+               on_usage: Callable[[dict], None] | None = None) -> Iterator[str]:
+        """Yield the answer as it arrives. ``on_usage`` gets the backend's token report at the end, if it sends one."""
         raise NotImplementedError
 
     def describe(self) -> str:

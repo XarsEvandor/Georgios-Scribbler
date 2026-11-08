@@ -73,8 +73,10 @@ def cmd_process(config: Config, args) -> None:
     if "notes" in steps:
         session = svc.store.get(args.session_id).model_dump()
         text = (svc.store.dir(args.session_id) / "transcript.txt").read_text(encoding="utf-8")
-        notes = generate_notes(svc.registry.for_task("notes"), context, session, text,
-                               progress=lambda p, m: print(f"{p:5.0%} {m}"), language=notes_language(config))
+        provider = svc.registry.for_task("notes")
+        notes = generate_notes(provider, context, session, text, progress=lambda p, m: print(f"{p:5.0%} {m}"),
+                               language=notes_language(config),
+                               on_usage=svc.usage.recorder("notes", provider, args.session_id))
         svc.store.write_json(args.session_id, "notes.json", notes.model_dump())
         transcript = svc.store.read_json(args.session_id, "transcript.json", {})
         svc.store.write_json(args.session_id, "journal.json", render_journal(session, notes, transcript))

@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Iterator
+from typing import Callable, Iterator
 
 from .base import LLMError, LLMResult, Message, Provider, parse_json_loose, render_conversation
 
@@ -34,6 +34,12 @@ def find_claude_binary(configured: str = "") -> str | None:
         if c.is_file():
             return str(c)
     return None
+
+
+def _usage(result: dict) -> dict:
+    """Token report from Claude Code's result: per-model counts and the API list-price equivalent."""
+    return {**(result.get("usage") or {}), "model_usage": result.get("modelUsage") or {},
+            "total_cost_usd": result.get("total_cost_usd")}
 
 
 def _version_key(folder: str) -> tuple:
@@ -97,9 +103,10 @@ class ClaudeCLIProvider(Provider):
         data = out.get("structured_output")
         if schema and data is None:
             data = parse_json_loose(text)
-        return LLMResult(text=text, data=data, usage=out.get("usage") or {})
+        return LLMResult(text=text, data=data, usage=_usage(out))
 
-    def stream(self, system: str, messages: list[Message], *, max_tokens: int = 8000) -> Iterator[str]:
+    def stream(self, system: str, messages: list[Message], *, max_tokens: int = 8000,
+               on_usage: Callable[[dict], None] | None = None) -> Iterator[str]:
         system_file = self._system_file(system)
         args = self._base_args(system_file) + ["--output-format", "stream-json", "--verbose",
                                                "--include-partial-messages"]
@@ -125,6 +132,8 @@ class ClaudeCLIProvider(Provider):
                         streamed = True
                         yield delta.get("text", "")
                 elif evt.get("type") == "result":
+                    if on_usage:  # a failed answer still used tokens
+                        on_usage(_usage(evt))
                     if evt.get("is_error"):
                         raise LLMError(f"Claude CLI error: {evt.get('result') or evt.get('subtype')}")
                     if not streamed and evt.get("result"):
