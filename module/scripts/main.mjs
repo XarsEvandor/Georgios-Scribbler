@@ -103,16 +103,21 @@ Hooks.on(`${MODULE_ID}.openReview`, openReview);
 Hooks.on(`${MODULE_ID}.openAssistant`, () => game.user.isGM && openAssistant(manager));
 Hooks.on(`${MODULE_ID}.openSettings`, () => new CompanionConfig().render({ force: true }));
 
+// The left toolbar: one "Georgios' Modules" group shared with Georgios' Map Maker (whichever
+// module loads first makes it; fixed orders keep the buttons in place either way).
 Hooks.on("getSceneControlButtons", controls => {
-  if (!game.user.isGM || !controls.notes) return;
-  const order = Object.keys(controls.notes.tools).length;
-  controls.notes.tools.georgiosScribbler = {
-    name: "georgiosScribbler", title: "GS.Controls.Panel", icon: "fa-solid fa-feather-pointed",
-    order, button: true, visible: true, onChange: () => openPanel()
+  if (!game.user.isGM) return;
+  const group = controls.georgios ??= {
+    name: "georgios", title: "Georgios' Modules", icon: "fa-solid fa-dragon", visible: true, tools: {},
+    order: Math.max(0, ...Object.values(controls).map(c => c.order ?? 0)) + 1
   };
-  controls.notes.tools.scribblerAssistant = {
+  group.tools.georgiosScribbler = {
+    name: "georgiosScribbler", title: "GS.Controls.Panel", icon: "fa-solid fa-feather-pointed",
+    order: 10, button: true, visible: true, onChange: () => openPanel()
+  };
+  group.tools.scribblerAssistant = {
     name: "scribblerAssistant", title: "GS.Controls.Assistant", icon: "fa-solid fa-hat-wizard",
-    order: order + 1, button: true, visible: true, onChange: () => openAssistant(manager)
+    order: 11, button: true, visible: true, onChange: () => openAssistant(manager)
   };
 });
 
