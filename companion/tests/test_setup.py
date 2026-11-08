@@ -22,6 +22,7 @@ def test_page_and_local_overview(setup):
     cfg, c = setup
     assert "Georgios Scribbler" in c.get("/").text
     assert c.get("/pair/abc").status_code == 200
+    assert c.get("/static/app.js").headers["cache-control"] == "no-cache"  # an update shows at once
     view = c.get("/local/overview").json()
     assert view["token"] == cfg.token
     assert view["claude"]["logged_in"] is True

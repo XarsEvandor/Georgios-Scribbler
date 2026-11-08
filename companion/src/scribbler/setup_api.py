@@ -203,6 +203,15 @@ def attach_setup(app: FastAPI, svc, auth) -> None:
 
     # ---- the page itself -------------------------------------------------------
 
+    @app.middleware("http")
+    async def revalidate_page(request: Request, call_next):
+        # The browser checks back each time, so an updated companion shows its new page at once.
+        response = await call_next(request)
+        path = request.url.path
+        if path == "/" or path.startswith(("/static/", "/pair/")):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
     @app.get("/", include_in_schema=False)
