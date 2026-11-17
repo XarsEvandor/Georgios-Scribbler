@@ -8,6 +8,7 @@ import { ShelfApp, recoverWithConfirm, shelveWithConfirm } from "./apps/shelf-ap
 import { companion } from "./companion.mjs";
 import { MODULE_ID, TEMPLATES } from "./constants.mjs";
 import { JournalWriter } from "./journal-writer.mjs";
+import { offerStartCompanion } from "./launcher.mjs";
 import { migrateClientSettings, migrateWorld } from "./migrate.mjs";
 import { RagSync } from "./rag-sync.mjs";
 import { SessionManager } from "./session.mjs";
@@ -93,7 +94,12 @@ Hooks.once("ready", async () => {
     if (!game.settings.get(MODULE_ID, "companionToken")) SetupWizard.open();
     else companion.health()
       .then(health => { if (!health.paired) SetupWizard.open(); })
-      .catch(() => ui.notifications.warn(game.i18n.localize("GS.Notify.NotRunning")));
+      // Not running: offer to start it through Georgios' launcher, then check the pairing again.
+      .catch(async () => {
+        if (await offerStartCompanion()) {
+          companion.health().then(health => { if (!health.paired) SetupWizard.open(); }).catch(() => {});
+        } else ui.notifications.warn(game.i18n.localize("GS.Notify.NotRunning"));
+      });
   }
 });
 

@@ -12,6 +12,7 @@ import numpy as np
 
 from .audio import SAMPLE_RATE, rms
 from .config import Config
+from .gputurn import gpu_turn
 from .languages import whisper_options
 from .sessions import SessionStore
 from .transcript import Segment, Word, build_turns, clean, dedup_words, render_markdown, render_plain
@@ -96,21 +97,24 @@ class Transcriber:
         )
         if batched is None:
             batched = bool(w.get("batched", False))
-        if batched:
-            segments, _ = BatchedInferencePipeline(model).transcribe(
-                audio, batch_size=int(w.get("batch_size", 8)), **kwargs)
-        else:
-            segments, _ = model.transcribe(audio, vad_parameters={"min_silence_duration_ms": 500}, **kwargs)
         out = []
-        for s in segments:
-            words = [
-                Word(track_id=track_id, start=offset + x.start, end=offset + x.end, text=x.word,
-                     prob=x.probability, rms=rms(audio, x.start - 0.05, x.end + 0.05), source=source)
-                for x in (s.words or [])
-            ]
-            out.append(Segment(track_id=track_id, start=offset + s.start, end=offset + s.end, text=s.text.strip(),
-                               avg_logprob=s.avg_logprob, no_speech_prob=s.no_speech_prob, words=words,
-                               source=source))
+        # One turn on the GPU per call, shared with art renders through Georgios' launcher. The
+        # segments are a lazy generator (the GPU works while they are read), so the turn covers that.
+        with gpu_turn("scribbler"):
+            if batched:
+                segments, _ = BatchedInferencePipeline(model).transcribe(
+                    audio, batch_size=int(w.get("batch_size", 8)), **kwargs)
+            else:
+                segments, _ = model.transcribe(audio, vad_parameters={"min_silence_duration_ms": 500}, **kwargs)
+            for s in segments:
+                words = [
+                    Word(track_id=track_id, start=offset + x.start, end=offset + x.end, text=x.word,
+                         prob=x.probability, rms=rms(audio, x.start - 0.05, x.end + 0.05), source=source)
+                    for x in (s.words or [])
+                ]
+                out.append(Segment(track_id=track_id, start=offset + s.start, end=offset + s.end, text=s.text.strip(),
+                                   avg_logprob=s.avg_logprob, no_speech_prob=s.no_speech_prob, words=words,
+                                   source=source))
         return out
 
 
