@@ -104,9 +104,8 @@ export class ControlPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     if (ctx.companion.ok && ctx.companion.paired) {
       try {
         const sessions = await companion.listSessions(game.world.id);
-        ctx.sessions = sessions.reverse().map(s => {
-          const watched = this.manager.watched.get(s.id);
-          const view = watched?.status && watched.status !== s.status ? s : (watched ?? s);
+        // Each render fetches the list fresh, so it beats any view the watch loop kept from earlier.
+        ctx.sessions = sessions.reverse().map(view => {
           const busy = ["transcribing", "generating"].includes(view.status) || view.queue_position !== null;
           return {
             id: view.id, number: view.number, date: view.date, title: view.title || "Untitled",

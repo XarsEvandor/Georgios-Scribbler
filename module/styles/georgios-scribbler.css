@@ -112,10 +112,14 @@
 /* Recording banner, visible to every user */
 #gs-indicator { position: fixed; top: 0.5rem; left: 50%; transform: translateX(-50%); z-index: 100; display: flex; align-items: center; gap: 0.55rem;
   padding: 0.3rem 0.75rem; border-radius: 999px; font-size: 0.85rem; color: #f3ede4; background: rgba(20, 16, 14, 0.88); border: 1px solid rgba(179, 58, 58, 0.7);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); cursor: grab; user-select: none; touch-action: none; width: max-content; white-space: nowrap; }
+#gs-indicator.gs-dragging { cursor: grabbing; }
+#gs-indicator.gs-collapsed { gap: 0.45rem; padding: 0.3rem 0.4rem 0.3rem 0.6rem; }
+#gs-indicator .gs-grip { opacity: 0.5; font-size: 0.75rem; }
+#gs-indicator button[data-action="fold"] { padding: 0.05rem 0.4rem; }
 #gs-indicator .gs-dot { --gs-bad: #e05252; }
 #gs-indicator.gs-state-paused .gs-dot, #gs-indicator.gs-state-declined .gs-dot { animation: none; background: #b88a1b; }
-#gs-indicator button { padding: 0.05rem 0.6rem; line-height: 1.4; font-size: 0.8rem; background: rgba(255, 255, 255, 0.12); color: inherit; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 999px; width: auto; }
+#gs-indicator button { padding: 0.05rem 0.6rem; line-height: 1.4; font-size: 0.8rem; background: rgba(255, 255, 255, 0.12); color: inherit; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 999px; width: auto; cursor: pointer; }
 #gs-indicator .gs-mine { opacity: 0.8; }
 
 /* Generated journal content */

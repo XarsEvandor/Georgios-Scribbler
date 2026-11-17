@@ -95,6 +95,32 @@ def test_session_flow_with_notes(client):
     assert not (svc.store.dir(sid) / "audio").exists()
 
 
+def test_ready_waits_for_the_index(client):
+    """Foundry publishes on "ready", so the session must not still be indexing or show old progress then."""
+    c, svc = client
+    seen = {}
+
+    class Indexer:
+        def index_session(self, session_id):
+            s = svc.store.get(session_id)
+            seen.update(status=s.status, message=s.progress.message, title=s.title)
+            return 0
+
+    svc.extra["rag"] = Indexer()
+    sid = c.post("/api/sessions", json={"world_id": "w1", "participants": []}).json()["id"]
+    svc.store.write_text(sid, "transcript.txt", "[00:00:01] GM: Hello")
+    svc.store.write_json(sid, "transcript.json", {"participants": {}, "turns": []})
+    assert c.post(f"/api/sessions/{sid}/process", json={"steps": ["notes"], "context": {}}).status_code == 200
+    for _ in range(50):
+        view = c.get(f"/api/sessions/{sid}").json()
+        if view["status"] in ("ready", "error"):
+            break
+        time.sleep(0.1)
+    assert view["status"] == "ready", view.get("error")
+    assert view["progress"] == {"step": "done", "pct": 1.0, "message": "Done"}
+    assert seen == {"status": "generating", "message": "Indexing for the assistant", "title": "The Drowned Bell"}
+
+
 def test_render_keeps_markers_and_escapes_html():
     notes = SessionNotes.model_validate(NOTES)
     journal = render_journal({"number": 3, "date": "2026-11-01"}, notes, {"turns": [], "participants": {}})

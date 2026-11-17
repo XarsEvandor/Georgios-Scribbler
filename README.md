@@ -105,7 +105,7 @@ Without HTTPS you can still record: your mic works, and the **Discord capture** 
 ## Running a session
 
 1. Check that the feather icon sits by the clock. Open the **Georgios Scribbler** panel from the **Georgios' Modules** group in the left toolbar (the dragon), or from the buttons at the top of the Journal sidebar.
-2. Click **Start recording**. Each player gets a consent prompt with a microphone list (they can choose *Always allow in this world*), and a banner at the top of the screen with **Pause** and a microphone button. Pausing turns their mic off completely.
+2. Click **Start recording**. Each player gets a consent prompt with a microphone list (they can choose *Always allow in this world*), and a banner at the top of the screen with **Pause** and a microphone button. Pausing turns their mic off completely. Anyone can drag the banner out of the way or fold it down to the red dot with its arrow button; their browser remembers both.
 
    **Microphones:** each player records from their own Foundry tab while you all talk on Discord, so every line is attributed to the right player. They should pick the microphone they use on Discord: in the consent prompt, with the microphone button on the banner (it switches at once, mid-session too), or ahead of time under **Configure Settings › Georgios Scribbler › Choose microphone**. The picker shows a level bar that moves when they talk. Your panel shows which microphone each player is on.
 3. The panel shows each player's mic state and when their last audio arrived. A red "last audio" time means a player's audio stopped arriving.

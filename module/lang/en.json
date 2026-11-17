@@ -65,6 +65,9 @@
   "GS.Indicator.Pause": "Pause",
   "GS.Indicator.Resume": "Resume",
   "GS.Indicator.Open": "Panel",
+  "GS.Indicator.Collapse": "Fold down to the dot",
+  "GS.Indicator.Expand": "Show the full banner",
+  "GS.Indicator.Drag": "Drag to move",
   "GS.Notify.Started": "Recording session {number}.",
   "GS.Notify.Resumed": "Resumed recording session {number}.",
   "GS.Notify.Stopping": "Stopping. Collecting the last audio from everyone...",
@@ -113,5 +116,12 @@
   "GS.Setup.ClaudeWindow": "A window opened on this PC. Follow it; this step turns green once you're signed in.",
   "GS.Notify.NotRunning": "Georgios Scribbler companion isn't running. Start Georgios Scribbler from the Start menu on this PC before you record.",
   "GS.Migrate.Done": "Moved {count} settings, journal links and Shelf records from George's Scribbler, the old name of Georgios Scribbler.",
-  "GS.Migrate.OldActive": "The old George's Scribbler module is still turned on. Turn it off in Manage Modules; Georgios Scribbler replaces it."
+  "GS.Migrate.OldActive": "The old George's Scribbler module is still turned on. Turn it off in Manage Modules; Georgios Scribbler replaces it.",
+  "GS.Launcher.NotRunning": "The Georgios Scribbler companion is not running. Start it now?",
+  "GS.Launcher.Start": "Start it",
+  "GS.Launcher.NotNow": "Not now",
+  "GS.Launcher.Starting": "Starting the Georgios Scribbler companion. This takes a minute or two.",
+  "GS.Launcher.Ready": "The Georgios Scribbler companion is running.",
+  "GS.Launcher.Slow": "The Georgios Scribbler companion did not answer within three minutes. Its log is in georgios-launcher/logs.",
+  "GS.Launcher.NoLauncher": "Georgios' launcher is not running, so Foundry cannot start the companion. It starts when you log in to Windows; to start it now, double-click \"Georgios Launcher.vbs\" in your Startup folder (Win+R, shell:startup)."
 }

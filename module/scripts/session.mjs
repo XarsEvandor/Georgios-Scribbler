@@ -79,7 +79,6 @@ export class SessionManager {
     this.clock = new Map();         // GM: userId -> {offset, rtt}
     this.knownTracks = new Set();   // GM: tracks registered with the companion
     this.uploads = new UploadQueue();
-    this.watched = new Map();       // GM: sessionId -> latest session view while processing
     this.indicator = new Indicator(this);
     this.syncTimer = null;
   }
@@ -170,7 +169,6 @@ export class SessionManager {
     await setSetting("activeSession", { lastSessionId: sessionId });
     this.joinedSession = null;
     this.localState = "off";
-    this.watched.set(sessionId, view);
     this.#changed();
     return view;
   }
@@ -415,8 +413,7 @@ export class SessionManager {
 
   async process(sessionId, { steps = ["transcribe", "notes"], gmContext = "" } = {}) {
     const context = await buildContext({ gmContext });
-    const view = await companion.process(sessionId, steps, context);
-    this.watched.set(sessionId, view);
+    await companion.process(sessionId, steps, context);
     this.#watch(sessionId);
     this.#changed();
   }
@@ -430,8 +427,7 @@ export class SessionManager {
       return;
     }
     for (const s of sessions) {
-      if (["transcribing", "generating", "stopped", "transcribed"].includes(s.status) && s.queue_position !== null) {
-        this.watched.set(s.id, s);
+      if (s.queue_position !== null) {
         this.#watch(s.id);
       } else if (s.status === "ready" && setting("autoPublish") && !JournalWriter.findSessionJournal(s.id)) {
         await this.publish(s.id).catch(err => ui.notifications.error(err.message));
@@ -439,26 +435,27 @@ export class SessionManager {
     }
   }
 
+  // Polls until the companion's job for this session has ended, so the panel's last redraw shows the final state.
   async #watch(sessionId) {
+    let announced = false;
     for (;;) {
       await sleep(3000);
       let view;
       try {
         view = await companion.getSession(sessionId);
       } catch (err) {
-        if (err.status === 404) return this.watched.delete(sessionId);
+        if (err.status === 404) return;
         continue;
       }
-      this.watched.set(sessionId, view);
       this.#changed();
       if (view.status === "error") {
         ui.notifications.error(game.i18n.format("GS.Errors.Processing", { error: view.error }));
         return;
       }
-      if (view.status === "ready") {
+      if (view.status === "ready" && !announced) {
+        announced = true;
         if (setting("autoPublish")) await this.publish(sessionId).catch(err => ui.notifications.error(err.message));
         else ui.notifications.info(game.i18n.format("GS.Notify.Ready", { number: view.number }));
-        return;
       }
       if (view.queue_position === null && !["transcribing", "generating"].includes(view.status)) return;
     }
@@ -467,8 +464,7 @@ export class SessionManager {
   async publish(sessionId, { overwrite = false } = {}) {
     const journal = await companion.journal(sessionId);
     const entry = await JournalWriter.publishSession(journal, { overwrite });
-    const view = await companion.published(sessionId, entry.uuid);
-    this.watched.set(sessionId, view);
+    await companion.published(sessionId, entry.uuid);
     const pending = journal.proposals.filter(p => (p.review ?? "pending") === "pending").length;
     ui.notifications.info(game.i18n.format("GS.Notify.Published", { name: entry.name, pending }));
     this.#changed();

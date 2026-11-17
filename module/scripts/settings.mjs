@@ -18,6 +18,7 @@ export function registerSettings() {
   s("micDeviceId", { scope: "client", config: false, type: String, default: "" });
   s("consentWorlds", { scope: "client", config: false, type: Object, default: {} });
   s("assistantHistory", { scope: "client", config: false, type: Array, default: [] });
+  s("indicatorLayout", { scope: "client", config: false, type: Object, default: {} });  // {left, top, collapsed}
 
   s("rootFolderName", {
     name: "GS.Settings.RootFolder.Name", hint: "GS.Settings.RootFolder.Hint",

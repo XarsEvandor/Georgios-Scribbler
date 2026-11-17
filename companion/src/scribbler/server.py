@@ -18,7 +18,7 @@ from .jobs import Job, JobRunner
 from .languages import notes_language
 from .llm import LLMError, Registry
 from .notes import generate_notes, render_journal
-from .sessions import Participant, SessionStore, now_ms
+from .sessions import Participant, Progress, SessionStore, now_ms
 from .transcribe import Transcriber, transcribe_session
 from .usage import UsageLog
 
@@ -270,11 +270,17 @@ def create_app(config: Config | None = None) -> FastAPI:
                 store.write_json(session_id, "notes.json", notes.model_dump())
                 transcript = store.read_json(session_id, "transcript.json", {})
                 store.write_json(session_id, "journal.json", render_journal(session, notes, transcript))
-                store.update(session_id, status="ready", title=notes.title)
+                store.update(session_id, title=notes.title)  # the index names the transcript after it
             indexer = svc.extra.get("rag")
             if indexer:
+                store.set_progress(session_id, "index", 0.95, "Indexing for the assistant")
                 indexer.index_session(session_id)
-            store.set_progress(session_id, "done", 1.0, "Done")
+            # "ready" comes last: Foundry publishes the moment it sees it, so nothing may still be running.
+            done = Progress(step="done", pct=1.0, message="Done")
+            if "notes" in steps:
+                store.update(session_id, status="ready", progress=done)
+            else:
+                store.update(session_id, progress=done)
         except Exception as exc:
             log.exception("pipeline failed for %s", session_id)
             store.update(session_id, status="error", error=str(exc))
