@@ -6,7 +6,7 @@ from typing import Callable, Iterator
 
 import httpx
 
-from .base import LLMError, LLMResult, Message, Provider, parse_json_loose
+from .base import LLMError, LLMResult, Message, Provider, parse_json_loose, without_images
 
 
 class OpenAICompatProvider(Provider):
@@ -83,6 +83,8 @@ class OpenAICompatProvider(Provider):
                on_usage: Callable[[dict], None] | None = None) -> Iterator[str]:
         if not self.base_url():
             raise LLMError("No base URL configured for this provider.")
+        # Local and OpenAI-style models here get no pictures; the text says one was left out.
+        messages = without_images(messages)
         body = {
             "model": self.model_name(),
             "messages": [{"role": "system", "content": system}] + [{"role": m.role, "content": m.content}

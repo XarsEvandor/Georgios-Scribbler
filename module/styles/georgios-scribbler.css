@@ -199,3 +199,8 @@
   -webkit-mask: url("../assets/lion.svg") center / contain no-repeat;
   mask: url("../assets/lion.svg") center / contain no-repeat;
 }
+
+/* The assistant's eyes: the picture sent with a question, and the route Map Maker sent back. */
+.gs-assistant .gs-look { display: block; margin-top: 2px; }
+.gs-assistant .gs-auto summary { cursor: pointer; color: var(--gs-muted); font-size: 0.9em; }
+.gs-assistant .gs-auto pre { white-space: pre-wrap; font-size: 0.85em; margin: 4px 0 0; }

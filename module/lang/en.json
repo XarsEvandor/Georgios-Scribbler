@@ -141,5 +141,9 @@
   "GS.Correct.Done": "corrected: {docs} documents, {people} Nemesis records, {sessions} sessions",
   "GS.Correct.Undo": "Undo",
   "GS.Correct.Undone": "undone",
-  "GS.Correct.UndoConfirm": "Undo this correction everywhere it reached? Edits made since to the same fields are lost."
+  "GS.Correct.UndoConfirm": "Undo this correction everywhere it reached? Edits made since to the same fields are lost.",
+  "GS.Look.NoScene": "Scribbler: no scene is open to look at; the question goes without a picture.",
+  "GS.Look.Note": "with a view of {scene}",
+  "GS.Map.Measuring": "Measuring the way on the map...",
+  "GS.Map.Measured": "Map Maker measured the way from {from} to {to}"
 }

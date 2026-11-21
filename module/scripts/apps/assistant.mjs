@@ -5,6 +5,7 @@ import { setting, setSetting } from "../settings.mjs";
 import { describeCounts, inventoryText, resolveTargets } from "../shelf.mjs";
 import { recoverWithConfirm, shelveWithConfirm } from "./shelf-app.mjs";
 import { reviewAndApply, undoCorrection } from "../corrections.mjs";
+import { captureScene, mapApi } from "../look.mjs";
 
 // Messages that sound like storage requests get the world and shelf inventory attached.
 const SHELF_INTENT = /\b(shel(f|ve|ved|ves|ving)|unshel\w*|archiv\w*|put .{0,80}\baway|pack .{0,40}\b(up|away)|store\b|stash|recover|restore|bring .{0,80}\bback|take .{0,80}\bout)/i;
@@ -56,6 +57,8 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.editingPrompt = false;
     this.useRag = true;
     this.useLive = true;
+    // A picture of the scene goes with the next question only (then it switches off again).
+    this.useLook = false;
     this.draft = "";
   }
 
@@ -68,11 +71,22 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const prompt = setting("assistantPrompt");
     const messages = [];
     for (const m of this.messages) {
+      let html;
+      if (m.auto) {
+        // What Foundry sent back by itself (a route Map Maker measured): folded, it is long.
+        html = `<details class="gs-auto"><summary><i class="fa-solid fa-map-location-dot"></i> ${escapeHTML(m.note ?? "")}</summary><pre>${escapeHTML(m.content)}</pre></details>`;
+      } else if (m.role === "assistant") {
+        const asked = !m.content?.replace(/```map-route[\s\S]*?```/g, "").trim() && m.requests?.length;
+        html = asked
+          ? `<p class="gs-meta"><i class="fa-solid fa-ruler"></i> ${escapeHTML(game.i18n.localize("GS.Map.Measuring"))}</p>`
+          : await foundry.applications.ux.TextEditor.implementation.enrichHTML(m.html ?? escapeHTML(m.content));
+      } else {
+        html = escapeHTML(m.content).replace(/\n/g, "<br>")
+          + (m.look ? `<span class="gs-meta gs-look"><i class="fa-solid fa-camera"></i> ${escapeHTML(game.i18n.format("GS.Look.Note", { scene: m.look }))}</span>` : "");
+      }
       messages.push({
         ...m,
-        html: m.role === "assistant"
-          ? await foundry.applications.ux.TextEditor.implementation.enrichHTML(m.html ?? escapeHTML(m.content))
-          : escapeHTML(m.content).replace(/\n/g, "<br>"),
+        html,
         proposals: (m.proposals ?? []).map((p, i) => ({ ...p, index: i })),
         actions: (m.actions ?? []).map((a, i) => ({
           ...a, index: i, recover: a.action === "recover", correct: a.action === "correct",
@@ -85,6 +99,7 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
       messages, streaming: this.streaming, editingPrompt: this.editingPrompt, prompt,
       presets: this.presets.map((p, i) => ({ ...p, index: i, selected: p.prompt === prompt })),
       useRag: this.useRag, useLive: this.useLive, recording: !!this.manager.active.recording,
+      useLook: this.useLook, canLook: !!globalThis.canvas?.ready && !!canvas.scene,
       draft: this.draft, busy: !!this.controller
     };
   }
@@ -102,6 +117,7 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
     });
     el.querySelector("[name=useRag]")?.addEventListener("change", e => { this.useRag = e.target.checked; });
     el.querySelector("[name=useLive]")?.addEventListener("change", e => { this.useLive = e.target.checked; });
+    el.querySelector("[name=useLook]")?.addEventListener("change", e => { this.useLook = e.target.checked; });
     el.querySelector("[name=preset]")?.addEventListener("change", async e => {
       const preset = this.presets[Number(e.target.value)];
       if (preset) await setSetting("assistantPrompt", preset.prompt);
@@ -120,7 +136,29 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const question = (this.draft ?? "").trim();
     if (!question || this.controller) return;
     this.draft = "";
-    this.messages.push({ role: "user", content: question });
+    // "Look": a picture of the scene the GM is looking at goes with this question.
+    let images = [];
+    let look = null;
+    if (this.useLook) {
+      this.useLook = false;
+      try {
+        const shot = await captureScene();
+        images = [{ media_type: shot.media_type, data: shot.data }];
+        look = shot.scene;
+      } catch (err) {
+        ui.notifications.warn(err.message);
+      }
+    }
+    this.messages.push({ role: "user", content: question, ...(look ? { look } : {}) });
+    await this.#ask(question, images, true);
+  }
+
+  /**
+   * One answer from the assistant, streamed in. When it asks for a route (and this was the GM's own
+   * question), Map Maker measures it and the route goes back to the assistant by itself, once, with
+   * a picture of the way; the assistant answers from that.
+   */
+  async #ask(question, images, followUp) {
     this.streaming = { text: "" };
     this.controller = new AbortController();
     this.render();
@@ -136,8 +174,11 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
       use_rag: this.useRag,
       use_live: this.useLive && !!this.manager.active.recording,
       session_id: this.manager.active.sessionId ?? null,
+      images,
+      map: !!mapApi(),
       gm: true
     };
+    let route = null;
     const repaint = foundry.utils.throttle(() => {
       const el = this.element?.querySelector(".gs-streaming .gs-text");
       if (el) {
@@ -155,8 +196,9 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
       }).then(r => { final ??= r.done; });
       this.messages.push({
         role: "assistant", content: this.streaming.text, html: final?.html, proposals: final?.proposals ?? [], actions: final?.actions ?? [],
-        sources: this.streaming.sources ?? [], tokens: usageLabel(totalUsage(final?.usage))
+        requests: final?.requests ?? [], sources: this.streaming.sources ?? [], tokens: usageLabel(totalUsage(final?.usage))
       });
+      if (followUp) route = (final?.requests ?? []).find(r => r.type === "route") ?? null;
     } catch (err) {
       if (err.name !== "AbortError") {
         this.messages.push({ role: "assistant", content: "", html: `<p class="gs-error">${escapeHTML(err.message)}</p>` });
@@ -169,6 +211,15 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
       await this.#persist();
       this.render();
     }
+    const map = route && mapApi();
+    if (!map) return;
+    const measured = await map.route({ from: route.from, to: route.to }).catch(err => ({ found: false, text: err.message }));
+    this.messages.push({
+      role: "user", auto: true,
+      note: game.i18n.format("GS.Map.Measured", { from: route.from, to: route.to }),
+      content: `<map_route>\n${measured.text ?? ""}\n</map_route>\nAnswer my question above with this.`
+    });
+    await this.#ask("", measured.image ? [measured.image] : [], false);
   }
 
   static #onStop() {

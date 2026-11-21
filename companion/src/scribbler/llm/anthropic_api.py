@@ -74,7 +74,12 @@ class AnthropicProvider(Provider):
     def stream(self, system: str, messages: list[Message], *, max_tokens: int = 8000,
                on_usage: Callable[[dict], None] | None = None) -> Iterator[str]:
         client = self._client()
-        req = self._request(system, [{"role": m.role, "content": m.content} for m in messages],
+        def content(m: Message):
+            if not m.images:
+                return m.content
+            return [*({"type": "image", "source": {"type": "base64", "media_type": i["media_type"], "data": i["data"]}}
+                      for i in m.images), {"type": "text", "text": m.content}]
+        req = self._request(system, [{"role": m.role, "content": content(m)} for m in messages],
                             max(max_tokens, 16000), None)
         try:
             with client.beta.messages.stream(**req) as stream:

@@ -67,6 +67,10 @@ class ChatRequest(BaseModel):
     use_live: bool = False
     session_id: str | None = None
     inventory: str = ""
+    # Pictures with the GM's last message (a view of the scene, a stretch of the campaign map).
+    images: list[dict] = Field(default_factory=list)
+    # Georgios' Map Maker is there to measure routes: the assistant may ask it for one.
+    map: bool = False
 
 
 def sse(event: str, data) -> str:
@@ -179,9 +183,9 @@ def attach(app: FastAPI, svc, auth) -> None:
         if body.use_live and body.session_id:
             minutes = float(config.get("assistant", "live_context_minutes", default=20))
             lines = live.recent(body.session_id, minutes)
-        system = asst.build_system(body.system_prompt, body.world_title, body.system)
+        system = asst.build_system(body.system_prompt, body.world_title, body.system, map_available=body.map)
         messages = asst.build_messages(body.messages, asst.context_block(hits, {}), asst.live_block(lines),
-                                       body.inventory)
+                                       body.inventory, images=asst.clean_images(body.images))
 
         record = svc.usage.recorder("assistant", provider, body.session_id)
         used: list[dict] = []

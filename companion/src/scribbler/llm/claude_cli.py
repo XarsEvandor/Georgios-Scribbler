@@ -36,6 +36,19 @@ def find_claude_binary(configured: str = "") -> str | None:
     return None
 
 
+def stdin_payload(messages: list[Message]) -> str:
+    """What the CLI reads: the conversation as text, or, with pictures, one stream-json user message
+    whose content is the pictures and then that text."""
+    text = render_conversation(messages)
+    images = [img for m in messages for img in m.images]
+    if not images:
+        return text
+    content = [{"type": "image", "source": {"type": "base64", "media_type": img["media_type"], "data": img["data"]}}
+               for img in images]
+    content.append({"type": "text", "text": text})
+    return json.dumps({"type": "user", "message": {"role": "user", "content": content}}) + "\n"
+
+
 def _usage(result: dict) -> dict:
     """Token report from Claude Code's result: per-model counts and the API list-price equivalent."""
     return {**(result.get("usage") or {}), "model_usage": result.get("modelUsage") or {},
@@ -110,11 +123,15 @@ class ClaudeCLIProvider(Provider):
         system_file = self._system_file(system)
         args = self._base_args(system_file) + ["--output-format", "stream-json", "--verbose",
                                                "--include-partial-messages"]
+        images = [img for m in messages for img in m.images]
+        if images:
+            # Pictures go in as content blocks of one JSON user message, the conversation after them.
+            args += ["--input-format", "stream-json"]
         proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 text=True, encoding="utf-8", cwd=self._workdir(),
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         try:
-            proc.stdin.write(render_conversation(messages))
+            proc.stdin.write(stdin_payload(messages))
             proc.stdin.close()
             streamed = False
             for line in proc.stdout:

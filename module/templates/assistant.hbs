@@ -7,6 +7,7 @@
     <button type="button" data-action="togglePrompt" title="Edit the system prompt"><i class="fa-solid fa-sliders"></i></button>
     <label class="gs-check" title="Search campaign notes, transcripts, compendiums and PDFs"><input type="checkbox" name="useRag" {{#if useRag}}checked{{/if}}> Notes</label>
     <label class="gs-check" title="Include what was said in the last minutes of the live session"><input type="checkbox" name="useLive" {{#if useLive}}checked{{/if}} {{#unless recording}}disabled{{/unless}}> Live</label>
+    <label class="gs-check" title="Send a picture of the scene you are looking at with your next question"><input type="checkbox" name="useLook" {{#if useLook}}checked{{/if}} {{#unless canLook}}disabled{{/unless}}> <i class="fa-solid fa-camera"></i> Look</label>
     <button type="button" data-action="clear" title="Clear conversation"><i class="fa-solid fa-broom"></i></button>
   </div>
 

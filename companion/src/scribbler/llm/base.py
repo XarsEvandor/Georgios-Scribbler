@@ -23,6 +23,18 @@ class LLMResult:
 class Message:
     role: str  # "user" | "assistant"
     content: str
+    # Pictures sent with this message (a view of a Foundry scene, a stretch of the campaign map):
+    # [{"media_type": "image/jpeg", "data": <base64>}]. Backends that cannot see say so in the text.
+    images: list[dict] = field(default_factory=list)
+
+
+def without_images(messages: list[Message]) -> list[Message]:
+    """For a backend that cannot see: each picture becomes a line saying it was left out."""
+    out = []
+    for m in messages:
+        note = f"\n\n[{len(m.images)} picture(s) attached, which this model cannot see.]" if m.images else ""
+        out.append(Message(role=m.role, content=m.content + note))
+    return out
 
 
 class Provider:

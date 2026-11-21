@@ -53,8 +53,37 @@ name (Alys, Alis), each to the right one. details replaces an exact phrase: copy
 campaign context, only the few words that are wrong, and write after as the corrected words. Leave names or \
 details out when there are none. If you cannot tell which spelling is right, ask. Nothing changes until the GM \
 reviews every change and applies it, and the GM can undo it.
+- When a picture comes with the GM's message (a view of the scene the GM is looking at in Foundry, or a stretch of \
+the campaign map), use what you see in it, and say when something in it is unclear.
 - Answer in the language the GM writes in. Keep names as the campaign notes spell them.
 - Use markdown. No headings for short answers."""
+
+MAP_RULE = """
+- The campaign map can be measured. When the GM asks how far it is between two places, how long a journey takes, \
+which way to go, or what a party needs for the trip, and there is no <map_route> block for those places yet, \
+answer with nothing but one block:
+```map-route
+{"from": "Narkoc", "to": "Zugkatil"}
+```
+  Use the place names as the GM wrote them. Foundry measures the route on the map and sends it back in a \
+<map_route> block, with a picture of the way; answer from that, by the game's rules (travel pace, food, water)."""
+
+_ROUTE = re.compile(r"```map-route\s*(\{.*?\})\s*```", re.DOTALL)
+IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
+MAX_IMAGES = 3
+MAX_IMAGE_CHARS = 7_000_000  # base64, about 5 MB
+
+
+def clean_images(images: list) -> list[dict]:
+    """The pictures that may go to the model: known types, base64, at most three, none too big."""
+    out = []
+    for img in images or []:
+        if not isinstance(img, dict):
+            continue
+        kind, data = str(img.get("media_type") or ""), str(img.get("data") or "")
+        if kind in IMAGE_TYPES and data and len(data) <= MAX_IMAGE_CHARS and re.fullmatch(r"[A-Za-z0-9+/=\s]+", data[:200]):
+            out.append({"media_type": kind, "data": data})
+    return out[:MAX_IMAGES]
 
 _BLOCK = re.compile(r"```foundry-journal\s*(\{.*?\})\s*```", re.DOTALL)
 _ACTION = re.compile(r"```scribbler-action\s*(\{.*?\})\s*```", re.DOTALL)
@@ -62,10 +91,10 @@ SHELF_TYPES = {"Actor", "Item", "Scene", "JournalEntry", "RollTable", "Macro", "
 _CITE = re.compile(r"\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]")
 
 
-def build_system(persona: str, world_title: str, system_id: str) -> str:
+def build_system(persona: str, world_title: str, system_id: str, map_available: bool = False) -> str:
     base = (persona or "").strip() or DEFAULT_PERSONA
     base = base.replace("{world}", world_title or "this campaign").replace("{system}", system_id or "tabletop")
-    return f"{base}\n\n{RULES}"
+    return f"{base}\n\n{RULES}{MAP_RULE if map_available else ''}"
 
 
 def retrieval_query(messages: list[dict]) -> str:
@@ -113,11 +142,12 @@ def inventory_block(inventory: str) -> str:
     return f"<foundry_inventory>\n{inventory.strip()}\n</foundry_inventory>" if inventory.strip() else ""
 
 
-def build_messages(messages: list[dict], context: str, live: str, inventory: str = "") -> list[Message]:
+def build_messages(messages: list[dict], context: str, live: str, inventory: str = "",
+                   images: list[dict] | None = None) -> list[Message]:
     out = [Message(role=m["role"], content=m["content"]) for m in messages[:-1] if m.get("content")]
     last = messages[-1]["content"]
     extra = "\n\n".join(x for x in (context, live, inventory_block(inventory)) if x)
-    out.append(Message(role="user", content=f"{extra}\n\nGM: {last}" if extra else last))
+    out.append(Message(role="user", content=f"{extra}\n\nGM: {last}" if extra else last, images=list(images or [])))
     return out
 
 
@@ -171,7 +201,17 @@ def postprocess(text: str, sources: list[dict]) -> dict:
         if targets:
             actions.append({"action": data["action"], "summary": str(data.get("summary") or "")[:200],
                             "targets": targets})
-    body = _ACTION.sub("", _BLOCK.sub("", text)).strip()
+    # The assistant asks Foundry to measure a route on the campaign map (Georgios' Map Maker).
+    requests = []
+    for m in _ROUTE.finditer(text):
+        try:
+            data = json.loads(m.group(1))
+        except ValueError:
+            continue
+        src, dst = str(data.get("from") or "").strip()[:120], str(data.get("to") or "").strip()[:120]
+        if src and dst and src != dst:
+            requests.append({"type": "route", "from": src, "to": dst})
+    body = _ROUTE.sub("", _ACTION.sub("", _BLOCK.sub("", text))).strip()
     rendered = to_html(body)
 
     def cite(match: re.Match) -> str:
@@ -187,4 +227,4 @@ def postprocess(text: str, sources: list[dict]) -> dict:
                 out.append(num)
         return "[" + ", ".join(out) + "]"
 
-    return {"html": _CITE.sub(cite, rendered), "proposals": proposals, "actions": actions}
+    return {"html": _CITE.sub(cite, rendered), "proposals": proposals, "actions": actions, "requests": requests[:2]}
