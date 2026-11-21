@@ -186,3 +186,16 @@
 .gs-correct-review .gs-diff ins { color: var(--gs-good); text-decoration: none; }
 .gs-correct-review .gs-diff i { opacity: 0.6; font-size: 0.8em; }
 .gs-correct-review .gs-warn { color: var(--gs-warn); margin: 2px 0 0 24px; font-size: 0.9em; }
+
+/* The "Georgios' Modules" toolbar group: a lion (Lorc, game-icons.net, CC BY 3.0), in the toolbar's own colour.
+   Every Georgios module carries it, since whichever loads first makes the group. */
+#scene-controls .control.georgios-lion::before {
+  content: "";
+  display: block;
+  width: 1.1em;
+  height: 1.1em;
+  margin: auto;
+  background-color: currentColor;
+  -webkit-mask: url("../assets/lion.svg") center / contain no-repeat;
+  mask: url("../assets/lion.svg") center / contain no-repeat;
+}

@@ -289,3 +289,7 @@ node ..\module\test\smoke.test.mjs                 # module import graph and hel
 `installer\Setup-GeorgiosScribbler.cmd` run from a checkout installs that checkout's companion.
 
 **Releasing:** set the same version in `module/module.json`, `companion/pyproject.toml` and `companion/src/scribbler/__init__.py`, then push a tag such as `v0.2.1`. The Release workflow builds the module zip, the companion zip and the installer, and publishes them with a manifest whose download link points at that version. `python tools/build_release.py 0.2.1` builds the same files into `dist/` locally.
+
+## Credits
+
+The lion on the "Georgios' Modules" toolbar group is by Lorc, from [game-icons.net](https://game-icons.net), under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
