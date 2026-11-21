@@ -21,6 +21,7 @@ globalThis.Hooks = {
 };
 globalThis.CONST = { DOCUMENT_OWNERSHIP_LEVELS: { INHERIT: -1, NONE: 0, LIMITED: 1, OBSERVER: 2, OWNER: 3 },
   JOURNAL_ENTRY_PAGE_FORMATS: { HTML: 1, MARKDOWN: 2 } };
+globalThis.window = { addEventListener: () => {}, removeEventListener: () => {}, innerWidth: 1600, innerHeight: 900 };
 globalThis.document = { createElement: () => ({ set innerHTML(v) { this.textContent = v.replace(/<[^>]+>/g, ""); } }) };
 
 await import("../scripts/main.mjs");
@@ -86,5 +87,24 @@ const check = shelf.checkShelve([actors[0], actors[1], { ...scenes[0], active: t
 assert.deepEqual(check.allowed.map(d => d.id), ["a1"]);
 assert.equal(check.blocked.length, 2);
 assert.match(check.warnings[0], /Bram Thistlewick has tokens on Town Map/);
+
+// Corrections: the same rules as the companion's and Nemesis', and HTML whose tags stay as they are.
+const fix = await import("../scripts/corrections.mjs");
+const alys = fix.parseRules({ names: [{ from: "Alys", to: "Alice" }, { from: "Same", to: "Same" }], details: [{ before: "", after: "x" }] });
+assert.deepEqual(alys, { names: [{ from: "Alys", to: "Alice" }], details: [] });
+assert.deepEqual(fix.applyRules("Alys met ALYS at Alys's door; the alyssum by Alyssa's house.", alys),
+  { text: "Alice met ALICE at Alice's door; the alyssum by Alyssa's house.", count: 3 });
+assert.equal(fix.applyRules("Will will come.", fix.parseRules({ names: [{ from: "Will", to: "Wil" }] })).text, "Wil will come.");
+const corrHtml = `<p data-person="Alys" class="Alys"><img src="art/Alys.png" alt="Alys"> Alys &amp; Drogo met @UUID[JournalEntry.abc]{Alys}.</p>`;
+assert.deepEqual(fix.fixHtml(corrHtml, alys),
+  { html: `<p data-person="Alys" class="Alys"><img src="art/Alys.png" alt="Alys"> Alice &amp; Drogo met @UUID[JournalEntry.abc]{Alice}.</p>`, count: 2, lossy: false });
+// A detail inside one run of text keeps the markup around it; one split by markup rewrites its paragraph.
+const cook = fix.parseRules({ details: [{ before: "Drogo, a fisherman", after: "Drogo, the cook" }] });
+assert.deepEqual(fix.fixHtml("<ul><li><strong>Met</strong> Drogo, a fisherman.</li></ul>", cook),
+  { html: "<ul><li><strong>Met</strong> Drogo, the cook.</li></ul>", count: 1, lossy: false });
+assert.deepEqual(fix.fixHtml(`<p>We met <a href="#">Drogo</a>, a fisherman &amp; friend.</p><p>Other.</p>`, cook),
+  { html: "<p>We met Drogo, the cook &amp; friend.</p><p>Other.</p>", count: 1, lossy: true });
+assert.deepEqual(fix.snippet("A long line where Alys fishes.", "A long line where Alice fishes."),
+  { before: "A long line where Alys fishes.", after: "A long line where Alice fishes." });
 
 console.log("module smoke test passed");

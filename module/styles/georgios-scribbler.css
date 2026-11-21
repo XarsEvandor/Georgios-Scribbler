@@ -175,3 +175,14 @@
 .georgios-scribbler .gs-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .georgios-scribbler .gs-wizard-footer { justify-content: flex-end; padding-top: 0.25rem; }
 .georgios-scribbler .gs-wizard-footer .gs-good-text { margin-right: auto; }
+
+/* Corrections: the review of every record a correction changes. */
+.gs-correct-review .gs-correct-list { max-height: 60vh; overflow-y: auto; padding-right: 4px; }
+.gs-correct-review .gs-correct-list h4 { margin: 10px 0 4px; border-bottom: 1px solid var(--gs-border); }
+.gs-correct-review .gs-correct-list ul { list-style: none; margin: 0; padding: 0; }
+.gs-correct-review .gs-correct-list li { margin: 0 0 8px; }
+.gs-correct-review .gs-diffs { margin: 2px 0 0 24px; display: flex; flex-direction: column; gap: 2px; font-size: 0.9em; }
+.gs-correct-review .gs-diff del { color: var(--gs-bad); }
+.gs-correct-review .gs-diff ins { color: var(--gs-good); text-decoration: none; }
+.gs-correct-review .gs-diff i { opacity: 0.6; font-size: 0.8em; }
+.gs-correct-review .gs-warn { color: var(--gs-warn); margin: 2px 0 0 24px; font-size: 0.9em; }

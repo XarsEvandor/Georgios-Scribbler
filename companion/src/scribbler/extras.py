@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from . import assistant as asst
 from .capture import LoopbackCapture, list_audio_apps
+from .corrections import Corrections, Rules
 from .progressive import Progressive
 from .rag import Embedder, Indexer, RagStore
 from .usage import normalize as normalize_usage
@@ -46,6 +47,14 @@ class SearchRequest(BaseModel):
 
 class LoopbackRequest(BaseModel):
     enabled: bool
+
+
+class CorrectionRequest(BaseModel):
+    world_id: str
+    names: list[dict] = Field(default_factory=list)
+    details: list[dict] = Field(default_factory=list)
+    # Apply only: the sessions the GM left ticked in the preview (None: all of them).
+    sessions: list[str] | None = None
 
 
 class ChatRequest(BaseModel):
@@ -123,6 +132,32 @@ def attach(app: FastAPI, svc, auth) -> None:
     @app.post("/api/sessions/{session_id}/reindex", dependencies=deps)
     def reindex_session(session_id: str):
         return {"chunks": indexer.index_session(session_id)}
+
+    # ---- corrections (a misheard name or a wrong detail, everywhere) -----
+
+    corrections = Corrections(svc.store, config.data_dir / "corrections", reindex=indexer.index_session)
+    svc.extra["corrections"] = corrections
+
+    @app.post("/api/corrections/preview", dependencies=deps)
+    def correction_preview(body: CorrectionRequest):
+        return {"sessions": corrections.preview(body.world_id, Rules.parse(body.names, body.details))}
+
+    @app.post("/api/corrections/apply", dependencies=deps)
+    def correction_apply(body: CorrectionRequest):
+        return corrections.apply(body.world_id, Rules.parse(body.names, body.details), body.sessions)
+
+    @app.post("/api/corrections/{correction_id}/undo", dependencies=deps)
+    def correction_undo(correction_id: str):
+        return corrections.undo(correction_id)
+
+    @app.put("/api/corrections/{correction_id}/foundry", dependencies=deps)
+    def correction_save_foundry(correction_id: str, body: dict):
+        corrections.save_foundry(correction_id, body)
+        return {"ok": True}
+
+    @app.get("/api/corrections/{correction_id}/foundry", dependencies=deps)
+    def correction_load_foundry(correction_id: str):
+        return corrections.load_foundry(correction_id)
 
     # ---- assistant ------------------------------------------------------
 

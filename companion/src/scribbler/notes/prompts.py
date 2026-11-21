@@ -80,6 +80,8 @@ def context_blocks(context: dict, session: dict) -> list[str]:
         lines = []
         for e in entities:
             aliases = f" | aliases: {', '.join(e['aliases'])}" if e.get("aliases") else ""
+            # Spellings the transcript got wrong before: the same entity, never the right spelling.
+            aliases += f" | misheard as: {', '.join(e['heard'])}" if e.get("heard") else ""
             status = f" | status: {e['status']}" if e.get("status") else ""
             summary = (e.get("summary") or "").replace("\n", " ")[:300]
             lines.append(f"- id: {e['id']} | {e.get('type', '')} | {e['name']}{aliases}{status} | {summary}")

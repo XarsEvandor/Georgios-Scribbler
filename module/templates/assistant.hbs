@@ -41,8 +41,10 @@
       {{/each}}
       {{#each actions}}
       <div class="gs-draft gs-action">
-        <i class="fa-solid {{#if recover}}fa-box-open{{else}}fa-box-archive{{/if}}"></i> {{summary}}
-        {{#if done}}<span class="gs-good-text">{{done}}</span>
+        <i class="fa-solid {{#if correct}}fa-spell-check{{else if recover}}fa-box-open{{else}}fa-box-archive{{/if}}"></i> {{summary}}
+        {{#if undone}}<span class="gs-meta">{{undoneLabel}}</span>
+        {{else if done}}<span class="gs-good-text">{{done}}</span>
+          {{#if correction}}<button type="button" data-action="undoCorrection" data-message="{{@../index}}" data-index="{{index}}"><i class="fa-solid fa-rotate-left"></i> {{undoLabel}}</button>{{/if}}
         {{else}}<button type="button" data-action="runAction" data-message="{{@../index}}" data-index="{{index}}">{{label}}</button>{{/if}}
       </div>
       {{/each}}

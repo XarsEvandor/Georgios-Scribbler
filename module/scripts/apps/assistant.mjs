@@ -4,6 +4,7 @@ import { JournalWriter } from "../journal-writer.mjs";
 import { setting, setSetting } from "../settings.mjs";
 import { describeCounts, inventoryText, resolveTargets } from "../shelf.mjs";
 import { recoverWithConfirm, shelveWithConfirm } from "./shelf-app.mjs";
+import { reviewAndApply, undoCorrection } from "../corrections.mjs";
 
 // Messages that sound like storage requests get the world and shelf inventory attached.
 const SHELF_INTENT = /\b(shel(f|ve|ved|ves|ving)|unshel\w*|archiv\w*|put .{0,80}\baway|pack .{0,40}\b(up|away)|store\b|stash|recover|restore|bring .{0,80}\bback|take .{0,80}\bout)/i;
@@ -39,7 +40,8 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
       savePreset: AssistantApp.#onSavePreset,
       deletePreset: AssistantApp.#onDeletePreset,
       create: AssistantApp.#onCreate,
-      runAction: AssistantApp.#onRunAction
+      runAction: AssistantApp.#onRunAction,
+      undoCorrection: AssistantApp.#onUndoCorrection
     }
   };
 
@@ -73,8 +75,9 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
           : escapeHTML(m.content).replace(/\n/g, "<br>"),
         proposals: (m.proposals ?? []).map((p, i) => ({ ...p, index: i })),
         actions: (m.actions ?? []).map((a, i) => ({
-          ...a, index: i, recover: a.action === "recover",
-          label: game.i18n.localize(a.action === "recover" ? "GS.Shelf.ActionRecover" : "GS.Shelf.ActionShelve")
+          ...a, index: i, recover: a.action === "recover", correct: a.action === "correct",
+          label: game.i18n.localize(a.action === "correct" ? "GS.Correct.Review" : a.action === "recover" ? "GS.Shelf.ActionRecover" : "GS.Shelf.ActionShelve"),
+          undoLabel: game.i18n.localize("GS.Correct.Undo"), undoneLabel: game.i18n.localize("GS.Correct.Undone")
         }))
       });
     }
@@ -209,6 +212,20 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const msg = this.messages[Number(target.dataset.message)];
     const action = msg?.actions?.[Number(target.dataset.index)];
     if (!action || action.done) return;
+    if (action.action === "correct") {
+      // Every change is shown, record by record, before anything is written.
+      try {
+        const result = await reviewAndApply(action);
+        if (result) {
+          action.done = result.label;
+          action.correction = result.id;
+          await this.#persist();
+        }
+      } catch (err) {
+        ui.notifications.error(err.message);
+      }
+      return this.render();
+    }
     const rag = game.modules.get(MODULE_ID).api?.rag;
     const { items, missing } = await resolveTargets(action);
     if (missing.length) ui.notifications.warn(game.i18n.format("GS.Shelf.NotFound", { names: missing.join(", ") }));
@@ -218,6 +235,27 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (result) {
       action.done = describeCounts(result.byType) || "nothing";
       await this.#persist();
+    }
+    this.render();
+  }
+
+  /** Undoes an applied correction everywhere it reached. */
+  static async #onUndoCorrection(_event, target) {
+    const msg = this.messages[Number(target.dataset.message)];
+    const action = msg?.actions?.[Number(target.dataset.index)];
+    if (!action?.correction || action.undone) return;
+    const ok = await foundry.applications.api.DialogV2.confirm({
+      window: { title: game.i18n.localize("GS.Correct.Undo") },
+      content: `<p>${escapeHTML(game.i18n.localize("GS.Correct.UndoConfirm"))}</p>`,
+      rejectClose: false
+    });
+    if (!ok) return;
+    try {
+      await undoCorrection(action.correction);
+      action.undone = true;
+      await this.#persist();
+    } catch (err) {
+      ui.notifications.error(err.message);
     }
     this.render();
   }

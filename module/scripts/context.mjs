@@ -17,6 +17,9 @@ export async function buildContext({ gmContext = "" } = {}) {
     type: j.getFlag(MODULE_ID, "type"),
     name: j.name,
     aliases: j.getFlag(MODULE_ID, "aliases") ?? [],
+    // Spellings the transcript got wrong before (corrected): the notes writer matches them to this
+    // entity; the glossary below leaves them out, so the transcriber is not taught them.
+    heard: j.getFlag(MODULE_ID, "heard") ?? [],
     status: j.getFlag(MODULE_ID, "status") ?? "",
     summary: stripHTML(j.getFlag(MODULE_ID, "summaryHtml") ?? "").slice(0, 300)
   }));

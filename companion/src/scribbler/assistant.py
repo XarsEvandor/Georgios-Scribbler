@@ -41,6 +41,18 @@ sentences what you will move, then add one block per direction:
 folder (a path joined with /, includes subfolders) for whole folders and name for single documents. Only use names \
 and folders that appear in the inventory: shelve picks from "In the world", recover from "On the shelf". If the \
 request is ambiguous, ask instead of guessing. Nothing moves until the GM confirms.
+- When the GM corrects the records (a name the transcript or the notes got wrong, or a detail that is wrong), say \
+in one or two sentences what you will change, then add one block:
+```scribbler-action
+{"action": "correct", "summary": "Alys is spelled Alice; Drogo is the cook", "names": [{"from": "Alys", "to": \
+"Alice"}], "details": [{"before": "Drogo, a fisherman", "after": "Drogo, the cook"}]}
+```
+  names replaces a wrong spelling wherever it stands as a whole word, in every record: session notes, transcripts, \
+journals, actors, tokens and the Nemesis records. Give every wrong spelling you can see in the context as its own \
+name (Alys, Alis), each to the right one. details replaces an exact phrase: copy before word for word from the \
+campaign context, only the few words that are wrong, and write after as the corrected words. Leave names or \
+details out when there are none. If you cannot tell which spelling is right, ask. Nothing changes until the GM \
+reviews every change and applies it, and the GM can undo it.
 - Answer in the language the GM writes in. Keep names as the campaign notes spell them.
 - Use markdown. No headings for short answers."""
 
@@ -130,6 +142,21 @@ def postprocess(text: str, sources: list[dict]) -> dict:
         try:
             data = json.loads(m.group(1))
         except ValueError:
+            continue
+        if data.get("action") == "correct":
+            def pairs(items, a: str, b: str, limit: int) -> list[dict]:
+                out = []
+                for x in (items or [])[:20] if isinstance(items, list) else []:
+                    if isinstance(x, dict):
+                        src, dst = str(x.get(a) or "").strip()[:limit], str(x.get(b) or "").strip()[:limit]
+                        if src and src != dst:
+                            out.append({a: src, b: dst})
+                return out
+            names = pairs(data.get("names"), "from", "to", 80)
+            details = pairs(data.get("details"), "before", "after", 400)
+            if names or details:
+                actions.append({"action": "correct", "summary": str(data.get("summary") or "")[:200],
+                                "names": names, "details": details})
             continue
         if data.get("action") not in ("shelve", "recover"):
             continue

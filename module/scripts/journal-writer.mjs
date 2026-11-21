@@ -232,8 +232,10 @@ export class JournalWriter {
     const entry = await fromUuid(targetUuid);
     if (!entry) throw new Error(`Journal not found: ${targetUuid}`);
     const managed = entry.getFlag(MODULE_ID, "kind") === "entity";
+    // A spelling the GM corrected (the entity's "heard" list) never comes back as an alias.
+    const heard = new Set((entry.getFlag(MODULE_ID, "heard") ?? []).map(normalizeName));
     const aliases = [...new Set([...(entry.getFlag(MODULE_ID, "aliases") ?? []), ...(proposal.aliases ?? []),
-      ...(normalizeName(proposal.name) !== normalizeName(entry.name) ? [proposal.name] : [])])];
+      ...(normalizeName(proposal.name) !== normalizeName(entry.name) ? [proposal.name] : [])])].filter(a => !heard.has(normalizeName(a)));
     const relationships = [...(entry.getFlag(MODULE_ID, "relationships") ?? [])];
     for (const r of proposal.relationships ?? []) {
       if (!relationships.some(x => x.target === r.target && x.relation === r.relation)) relationships.push(r);
