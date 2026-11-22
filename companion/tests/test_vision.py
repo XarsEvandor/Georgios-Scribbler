@@ -62,6 +62,13 @@ def test_here_is_the_town_of_the_open_scene():
     assert "Here" not in asst.build_system("", "W", "dnd5e", map_here="Narkoc")
 
 
+def test_the_way_drawn_on_the_map_is_this_route():
+    system = asst.build_system("", "W", "dnd5e", map_available=True, map_drawn="Narkoc → Borgzah → Zugkatil, 76 mi")
+    assert "The way drawn on the map now: Narkoc → Borgzah → Zugkatil, 76 mi." in system
+    assert "way drawn on the map now" not in asst.build_system("", "W", "dnd5e", map_available=True)
+    assert "way drawn" not in asst.build_system("", "W", "dnd5e", map_drawn="Narkoc → Tigh, 21 mi")
+
+
 class SeeingProvider(Provider):
     kind = "fake"
     seen: list = []

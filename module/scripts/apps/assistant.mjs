@@ -180,6 +180,8 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
       map: !!mapApi(),
       // What "here" means: the town of the scene the GM has open (Map Maker knows).
       map_here: mapApi()?.here?.() ?? "",
+      // The way drawn on the world map now (the GM may have clicked it there).
+      map_drawn: mapApi()?.drawnRoute?.() ?? "",
       gm: true
     };
     let route = null;

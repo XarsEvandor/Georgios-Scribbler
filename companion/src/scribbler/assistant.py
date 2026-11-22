@@ -73,12 +73,17 @@ draws it and sends it back in a <map_route> block, with a picture of the way; an
 rules (travel pace, food, water)."""
 
 
-def map_rule(here: str = "") -> str:
-    """The map rule, with what "here" means: the town of the scene the GM has open, when there is one."""
+def map_rule(here: str = "", drawn: str = "") -> str:
+    """The map rule, with what "here" means (the town of the scene the GM has open, when there is
+    one) and the way drawn on the map now (the GM may have clicked it there)."""
     here = " ".join(str(here or "").split())[:120]
-    if here:
-        return f'{MAP_RULE}\n  "Here" means {here}, the town of the scene the GM has open.'
-    return f'{MAP_RULE}\n  The scene the GM has open is not in a town: if the GM says "here", ask which town.'
+    drawn = " ".join(str(drawn or "").split())[:300]
+    rule = (f'{MAP_RULE}\n  "Here" means {here}, the town of the scene the GM has open.' if here
+            else f'{MAP_RULE}\n  The scene the GM has open is not in a town: if the GM says "here", ask which town.')
+    if drawn:
+        rule += (f'\n  The way drawn on the map now: {drawn}. When the GM means it ("this route", "the way on the '
+                 'map"), measure it with those towns in that order: the first is "from", the last "to", the rest "via".')
+    return rule
 
 
 _ROUTE = re.compile(r"```map-route\s*(\{.*?\})\s*```", re.DOTALL)
@@ -105,10 +110,10 @@ _CITE = re.compile(r"\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]")
 
 
 def build_system(persona: str, world_title: str, system_id: str, map_available: bool = False,
-                 map_here: str = "") -> str:
+                 map_here: str = "", map_drawn: str = "") -> str:
     base = (persona or "").strip() or DEFAULT_PERSONA
     base = base.replace("{world}", world_title or "this campaign").replace("{system}", system_id or "tabletop")
-    return f"{base}\n\n{RULES}{map_rule(map_here) if map_available else ''}"
+    return f"{base}\n\n{RULES}{map_rule(map_here, map_drawn) if map_available else ''}"
 
 
 def retrieval_query(messages: list[dict]) -> str:

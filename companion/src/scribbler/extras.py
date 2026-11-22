@@ -73,6 +73,8 @@ class ChatRequest(BaseModel):
     map: bool = False
     # The town of the scene the GM has open (what "here" means), from Map Maker.
     map_here: str = ""
+    # The way drawn on Map Maker's world map now ("Narkoc → Borgzah → Zugkatil, 76 mi").
+    map_drawn: str = ""
 
 
 def sse(event: str, data) -> str:
@@ -186,7 +188,7 @@ def attach(app: FastAPI, svc, auth) -> None:
             minutes = float(config.get("assistant", "live_context_minutes", default=20))
             lines = live.recent(body.session_id, minutes)
         system = asst.build_system(body.system_prompt, body.world_title, body.system, map_available=body.map,
-                                   map_here=body.map_here)
+                                   map_here=body.map_here, map_drawn=body.map_drawn)
         messages = asst.build_messages(body.messages, asst.context_block(hits, {}), asst.live_block(lines),
                                        body.inventory, images=asst.clean_images(body.images))
 
