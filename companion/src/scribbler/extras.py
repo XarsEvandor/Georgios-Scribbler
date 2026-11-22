@@ -71,6 +71,8 @@ class ChatRequest(BaseModel):
     images: list[dict] = Field(default_factory=list)
     # Georgios' Map Maker is there to measure routes: the assistant may ask it for one.
     map: bool = False
+    # The town of the scene the GM has open (what "here" means), from Map Maker.
+    map_here: str = ""
 
 
 def sse(event: str, data) -> str:
@@ -183,7 +185,8 @@ def attach(app: FastAPI, svc, auth) -> None:
         if body.use_live and body.session_id:
             minutes = float(config.get("assistant", "live_context_minutes", default=20))
             lines = live.recent(body.session_id, minutes)
-        system = asst.build_system(body.system_prompt, body.world_title, body.system, map_available=body.map)
+        system = asst.build_system(body.system_prompt, body.world_title, body.system, map_available=body.map,
+                                   map_here=body.map_here)
         messages = asst.build_messages(body.messages, asst.context_block(hits, {}), asst.live_block(lines),
                                        body.inventory, images=asst.clean_images(body.images))
 

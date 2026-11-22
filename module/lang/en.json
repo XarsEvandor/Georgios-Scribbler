@@ -145,5 +145,9 @@
   "GS.Look.NoScene": "Scribbler: no scene is open to look at; the question goes without a picture.",
   "GS.Look.Note": "with a view of {scene}",
   "GS.Map.Measuring": "Measuring the way on the map...",
-  "GS.Map.Measured": "Map Maker measured the way from {from} to {to}"
+  "GS.Map.Measured": "Map Maker measured the way from {from} to {to}",
+  "GS.Map.MeasuredVia": "Map Maker measured the way from {from} to {to} through {via}",
+  "GS.Map.AndDrawn": "and drew it on the world map",
+  "GS.Map.Show": "Show on the map",
+  "GS.Map.NoRoute": "No way is drawn on the world map."
 }

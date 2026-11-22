@@ -42,7 +42,8 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
       deletePreset: AssistantApp.#onDeletePreset,
       create: AssistantApp.#onCreate,
       runAction: AssistantApp.#onRunAction,
-      undoCorrection: AssistantApp.#onUndoCorrection
+      undoCorrection: AssistantApp.#onUndoCorrection,
+      showRoute: AssistantApp.#onShowRoute
     }
   };
 
@@ -74,7 +75,8 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
       let html;
       if (m.auto) {
         // What Foundry sent back by itself (a route Map Maker measured): folded, it is long.
-        html = `<details class="gs-auto"><summary><i class="fa-solid fa-map-location-dot"></i> ${escapeHTML(m.note ?? "")}</summary><pre>${escapeHTML(m.content)}</pre></details>`;
+        html = `<details class="gs-auto"><summary><i class="fa-solid fa-map-location-dot"></i> ${escapeHTML(m.note ?? "")}</summary><pre>${escapeHTML(m.content)}</pre></details>`
+          + (m.drawn ? `<a class="gs-show-route" data-action="showRoute"><i class="fa-solid fa-route"></i> ${escapeHTML(game.i18n.localize("GS.Map.Show"))}</a>` : "");
       } else if (m.role === "assistant") {
         const asked = !m.content?.replace(/```map-route[\s\S]*?```/g, "").trim() && m.requests?.length;
         html = asked
@@ -176,6 +178,8 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
       session_id: this.manager.active.sessionId ?? null,
       images,
       map: !!mapApi(),
+      // What "here" means: the town of the scene the GM has open (Map Maker knows).
+      map_here: mapApi()?.here?.() ?? "",
       gm: true
     };
     let route = null;
@@ -213,10 +217,15 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     const map = route && mapApi();
     if (!map) return;
-    const measured = await map.route({ from: route.from, to: route.to }).catch(err => ({ found: false, text: err.message }));
+    // Map Maker also draws the way on its world map, replacing the way drawn before.
+    const via = route.via ?? [];
+    const measured = await map.route({ from: route.from, to: route.to, via, land: !!route.land, draw: true }).catch(err => ({ found: false, text: err.message }));
+    const note = via.length
+      ? game.i18n.format("GS.Map.MeasuredVia", { from: route.from, to: route.to, via: via.join(", ") })
+      : game.i18n.format("GS.Map.Measured", { from: route.from, to: route.to });
     this.messages.push({
-      role: "user", auto: true,
-      note: game.i18n.format("GS.Map.Measured", { from: route.from, to: route.to }),
+      role: "user", auto: true, drawn: measured.drawn?.name ?? null,
+      note: measured.drawn ? `${note} ${game.i18n.localize("GS.Map.AndDrawn")}` : note,
       content: `<map_route>\n${measured.text ?? ""}\n</map_route>\nAnswer my question above with this.`
     });
     await this.#ask("", measured.image ? [measured.image] : [], false);
@@ -291,6 +300,12 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   /** Undoes an applied correction everywhere it reached. */
+  /** Opens the world map on the way Map Maker drew. */
+  static async #onShowRoute() {
+    const map = mapApi();
+    if (!map?.showRoute || !(await map.showRoute())) ui.notifications.warn(game.i18n.localize("GS.Map.NoRoute"));
+  }
+
   static async #onUndoCorrection(_event, target) {
     const msg = this.messages[Number(target.dataset.message)];
     const action = msg?.actions?.[Number(target.dataset.index)];

@@ -59,14 +59,27 @@ the campaign map), use what you see in it, and say when something in it is uncle
 - Use markdown. No headings for short answers."""
 
 MAP_RULE = """
-- The campaign map can be measured. When the GM asks how far it is between two places, how long a journey takes, \
-which way to go, or what a party needs for the trip, and there is no <map_route> block for those places yet, \
-answer with nothing but one block:
+- The campaign map can be measured, and Foundry draws the way on its world map. When the GM asks how far it is \
+between places, how long a journey takes, which way to go, what a party needs for the trip, or to show, draw or \
+highlight a way on the map, and there is no <map_route> block for exactly that way yet, answer with nothing but \
+one block:
 ```map-route
-{"from": "Narkoc", "to": "Zugkatil"}
+{"from": "Narkoc", "to": "Zugkatil", "via": ["Tigh"], "land": false}
 ```
-  Use the place names as the GM wrote them. Foundry measures the route on the map and sends it back in a \
-<map_route> block, with a picture of the way; answer from that, by the game's rules (travel pace, food, water)."""
+  "via": the towns to pass through, in order; leave it out for the shortest way. "land": true when the GM wants \
+no boat. When the GM changes the way ("go through X", "avoid the sea", "then on to Y"), send a new block with the \
+whole way: it replaces the way drawn before. Use the place names as the GM wrote them. Foundry measures the way, \
+draws it and sends it back in a <map_route> block, with a picture of the way; answer from that, by the game's \
+rules (travel pace, food, water)."""
+
+
+def map_rule(here: str = "") -> str:
+    """The map rule, with what "here" means: the town of the scene the GM has open, when there is one."""
+    here = " ".join(str(here or "").split())[:120]
+    if here:
+        return f'{MAP_RULE}\n  "Here" means {here}, the town of the scene the GM has open.'
+    return f'{MAP_RULE}\n  The scene the GM has open is not in a town: if the GM says "here", ask which town.'
+
 
 _ROUTE = re.compile(r"```map-route\s*(\{.*?\})\s*```", re.DOTALL)
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
@@ -91,10 +104,11 @@ SHELF_TYPES = {"Actor", "Item", "Scene", "JournalEntry", "RollTable", "Macro", "
 _CITE = re.compile(r"\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]")
 
 
-def build_system(persona: str, world_title: str, system_id: str, map_available: bool = False) -> str:
+def build_system(persona: str, world_title: str, system_id: str, map_available: bool = False,
+                 map_here: str = "") -> str:
     base = (persona or "").strip() or DEFAULT_PERSONA
     base = base.replace("{world}", world_title or "this campaign").replace("{system}", system_id or "tabletop")
-    return f"{base}\n\n{RULES}{MAP_RULE if map_available else ''}"
+    return f"{base}\n\n{RULES}{map_rule(map_here) if map_available else ''}"
 
 
 def retrieval_query(messages: list[dict]) -> str:
@@ -209,8 +223,15 @@ def postprocess(text: str, sources: list[dict]) -> dict:
         except ValueError:
             continue
         src, dst = str(data.get("from") or "").strip()[:120], str(data.get("to") or "").strip()[:120]
-        if src and dst and src != dst:
-            requests.append({"type": "route", "from": src, "to": dst})
+        raw = data.get("via") or []
+        via = [str(v).strip()[:120] for v in (raw if isinstance(raw, list) else [raw]) if str(v).strip()][:6]
+        if src and dst and (src != dst or via):
+            req = {"type": "route", "from": src, "to": dst}
+            if via:
+                req["via"] = via
+            if data.get("land") is True:
+                req["land"] = True
+            requests.append(req)
     body = _ROUTE.sub("", _ACTION.sub("", _BLOCK.sub("", text))).strip()
     rendered = to_html(body)
 

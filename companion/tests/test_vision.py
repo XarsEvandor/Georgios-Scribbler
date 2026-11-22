@@ -44,6 +44,24 @@ def test_the_assistant_asks_for_a_route_only_when_the_map_can_be_measured():
     assert asst.postprocess('```map-route\n{"from": "A", "to": "A"}\n```', [])["requests"] == []
 
 
+def test_a_route_can_pass_through_towns_and_keep_off_the_sea():
+    out = asst.postprocess('```map-route\n{"from": "Narkoc", "to": "Glukkhar", "via": ["Zugkatil", " ", "Vigkane"], '
+                           '"land": true}\n```', [])
+    assert out["requests"] == [{"type": "route", "from": "Narkoc", "to": "Glukkhar", "via": ["Zugkatil", "Vigkane"],
+                                "land": True}]
+    # A round trip is a journey when it passes somewhere; "land" must be true itself, not just truthy.
+    out = asst.postprocess('```map-route\n{"from": "A", "to": "A", "via": "B", "land": "yes"}\n```', [])
+    assert out["requests"] == [{"type": "route", "from": "A", "to": "A", "via": ["B"]}]
+
+
+def test_here_is_the_town_of_the_open_scene():
+    system = asst.build_system("", "W", "dnd5e", map_available=True, map_here="Narkoc\n")
+    assert '"Here" means Narkoc, the town of the scene the GM has open.' in system
+    assert '"via"' in system
+    assert 'if the GM says "here", ask which town' in asst.build_system("", "W", "dnd5e", map_available=True)
+    assert "Here" not in asst.build_system("", "W", "dnd5e", map_here="Narkoc")
+
+
 class SeeingProvider(Provider):
     kind = "fake"
     seen: list = []

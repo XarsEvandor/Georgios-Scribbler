@@ -204,3 +204,4 @@
 .gs-assistant .gs-look { display: block; margin-top: 2px; color: inherit; opacity: 0.8; }
 .gs-assistant .gs-auto summary { cursor: pointer; color: var(--gs-muted); font-size: 0.9em; }
 .gs-assistant .gs-auto pre { white-space: pre-wrap; font-size: 0.85em; margin: 4px 0 0; }
+.gs-assistant .gs-show-route { display: inline-block; margin: 2px 0 6px; font-size: 0.85em; cursor: pointer; }
