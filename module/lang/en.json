@@ -184,5 +184,10 @@
   "GS.Edit.Label.Conditions": "Condition immunities",
   "GS.Edit.Label.Skill": "{skill} proficiency",
   "GS.Edit.Label.Description": "Description",
+  "GS.Edit.Label.DamageDice": "Damage dice",
+  "GS.Edit.Label.DamageDie": "Damage die",
+  "GS.Edit.Label.DamageBonus": "Damage bonus",
+  "GS.Edit.Label.ToHit": "To-hit bonus",
+  "GS.Edit.Label.SaveDc": "Save DC",
   "GS.Edit.Label.Biography": "Biography"
 }

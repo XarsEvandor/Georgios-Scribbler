@@ -60,8 +60,8 @@ const MINOTAUR = {
   traits: { size: "lg", dr: { value: [], custom: "" }, di: { value: ["poison"], custom: "" } },
   skills: { ath: { value: 1, total: 7 }, acr: { value: 0, total: 1 } }
 };
-const spade = { name: "Peat Spade", type: "weapon", system: { description: { value: "<p>A heavy spade.</p>" },
-  activities: { a1: { activation: { type: "action" }, attack: { flat: true }, labels: { toHit: "+10", damage: [{ label: "2d10 + 9 Bludgeoning" }] } } } } };
+const spade = { name: "Peat Spade", type: "weapon", system: { description: { value: "<p>A heavy spade.</p>" }, damage: { base: { number: 2, denomination: 10, bonus: "9", types: ["bludgeoning"] } },
+  activities: { a1: { activation: { type: "action" }, attack: { flat: true, ability: "none", bonus: "10" }, labels: { toHit: "+10", damage: [{ label: "2d10 + 9 Bludgeoning" }] } } } } };
 const shoulder = { name: "Shoulder to Shoulder", type: "feat", system: { description: { value: "<p>They can't be shoved.</p>" } } };
 
 const base = makeActor({ id: "mino", name: "Minotaur, acolyte fighter", system: MINOTAUR, items: [spade, shoulder] });
@@ -119,7 +119,7 @@ assert.match(sheet, /npc, CR 5, lg, monstrosity \(minotaur\)/);
 assert.match(sheet, /AC 15 · HP 400 of 400 · speed walk 30 ft · proficiency \+3/);
 assert.match(sheet, /STR 18 \(\+4\) · DEX 12 \(\+1\)/);
 assert.match(sheet, /saves STR \+7, CON · skills ath \+7 · immune to poison/);
-assert.match(sheet, /- Peat Spade \(weapon\): \+10 to hit \(fixed bonus, not from an ability\), 2d10 \+ 9 Bludgeoning\. A heavy spade\./);
+assert.match(sheet, /- Peat Spade \(weapon\): \+10 to hit \(fixed bonus, not from an ability\), 2d10 \+ 9 Bludgeoning\. A heavy spade\. \[data: system\.damage\.base\.number=2; system\.damage\.base\.denomination=10; system\.damage\.base\.bonus="9"; system\.activities\.a1\.attack\.bonus="10"\]/);
 assert.match(sheet, /biography: Hill rabble with a peat spade\./);
 assert.match(sheet, /data: system\.abilities\.str\.value=18; system\.abilities\.str\.proficient=1;.*system\.attributes\.hp\.value=400;.*system\.attributes\.ac\.override=15;.*system\.attributes\.movement\.speeds\.walk="30";.*system\.traits\.dr\.value=\[\];.*system\.skills\.ath\.value=1/);
 assert.doesNotMatch(sheet, /ac\.flat/);
@@ -160,7 +160,8 @@ const action = {
     { path: "system.attributes", value: 1 }],
   add_items: [{ name: "Greataxe", compendium: true }, { name: "Berserk", type: "feat", description: "Below half HP, +2 damage." }],
   remove_items: ["Shoulder to Shoulder", "Wings"],
-  item_changes: [{ item: "Peat Spade", path: "name", value: "Great Spade" }, { item: "Peat Spade", path: "system.description.value", value: "A heavier spade." }]
+  item_changes: [{ item: "Peat Spade", path: "name", value: "Great Spade" }, { item: "Peat Spade", path: "system.description.value", value: "A heavier spade." },
+    { item: "Peat Spade", path: "system.activities.a1.attack.bonus", value: 12 }, { item: "Peat Spade", path: "system.damage.base.bonus", value: "11" }]
 };
 const plan = await s.planEdit(action);
 assert.equal(plan.target, "Scene.temple.Token.grukk");
@@ -175,6 +176,8 @@ assert.deepEqual(plan.rows.map(r => [r.label, r.before, r.after, r.why ?? ""]), 
   ["attributes", "(several fields)", "1", "a group of fields, not one value"],
   ["Peat Spade: Name", "Peat Spade", "Great Spade", ""],
   ["Peat Spade: Description", "A heavy spade.", "A heavier spade.", ""],
+  ["Peat Spade: To-hit bonus", "10", "12", ""],
+  ["Peat Spade: Damage bonus", "9", "11", ""],
   ["Remove", "Shoulder to Shoulder (feat)", "", ""],
   ["Remove", "Wings", "", "no item named Wings on this sheet"],
   ["Add", "", "Greataxe (weapon, copied from Items (SRD))", ""],
@@ -190,6 +193,7 @@ assert.equal(grukkActor.system.abilities.str.value, 22);
 assert.equal(grukkActor.system.attributes.hp.max, 500);
 assert.equal(grukkActor.system.attributes.movement.speeds.fly, "40", "a speed is a formula: text");
 assert.equal([...grukkActor.items].find(i => i.name === "Great Spade").system.description.value, "<p>A heavier spade.</p>");
+assert.equal([...grukkActor.items].find(i => i.name === "Great Spade").system.activities.a1.attack.bonus, "12", "a bonus is a formula: text");
 assert.equal(grukk.name, "Grukk the Strong");
 assert.equal(grukkActor.name, "Grukk the Strong");
 assert.deepEqual([...grukkActor.items].map(i => i.name).sort(), ["Berserk", "Great Spade", "Greataxe"]);
@@ -201,6 +205,8 @@ assert.equal(grukkActor.system.abilities.str.value, 18);
 assert.equal(grukkActor.system.attributes.hp.max, 400);
 assert.ok(!("fly" in grukkActor.system.attributes.movement.speeds), "a speed the edit added is gone again");
 assert.equal([...grukkActor.items].find(i => i.name === "Peat Spade").system.description.value, "<p>A heavy spade.</p>");
+assert.equal([...grukkActor.items].find(i => i.name === "Peat Spade").system.activities.a1.attack.bonus, "10");
+assert.equal([...grukkActor.items].find(i => i.name === "Peat Spade").system.damage.base.bonus, "9");
 assert.equal(grukk.name, "Grukk Hornsby");
 assert.equal(grukkActor.name, "Minotaur, acolyte fighter");
 assert.deepEqual([...grukkActor.items].map(i => i.name).sort(), ["Peat Spade", "Shoulder to Shoulder"]);

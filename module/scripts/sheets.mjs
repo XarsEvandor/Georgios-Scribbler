@@ -156,7 +156,24 @@ export function itemLine(item) {
   if (s.level != null && item.type === "spell") bits.push(s.level ? `level ${s.level}` : "cantrip");
   if (s.equipped === false && ["weapon", "equipment"].includes(item.type)) bits.push("not equipped");
   const text = htmlText(s.description?.value ?? "");
-  return `- ${item.name} (${kind})${bits.length ? `: ${bits.join("; ")}` : ""}${text ? `. ${cut(text.replace(/\n/g, " "), 260)}` : ""}`;
+  const paths = itemPaths(item);
+  return `- ${item.name} (${kind})${bits.length ? `: ${bits.join("; ")}` : ""}${text ? `. ${cut(text.replace(/\n/g, " "), 260)}` : ""}`
+    + (paths.length ? ` [data: ${paths.join("; ")}]` : "");
+}
+
+/** Where an item keeps its numbers in play: base damage dice, the to-hit bonus and save DC of each activity. */
+export function itemPaths(item) {
+  const src = (typeof item.toObject === "function" ? item.toObject() : item).system ?? {};
+  const out = [];
+  const base = src.damage?.base;
+  if (base && (base.number || base.denomination)) {
+    for (const k of ["number", "denomination", "bonus"]) if (k in base) out.push(`system.damage.base.${k}=${JSON.stringify(base[k] ?? null)}`);
+  }
+  for (const [id, a] of Object.entries(src.activities ?? {})) {
+    if (a?.attack && "bonus" in a.attack) out.push(`system.activities.${id}.attack.bonus=${JSON.stringify(a.attack.bonus ?? "")}`);
+    if (a?.save?.dc && "formula" in a.save.dc) out.push(`system.activities.${id}.save.dc.formula=${JSON.stringify(a.save.dc.formula ?? "")}`);
+  }
+  return out;
 }
 
 /** How many tokens on all scenes use this actor. */
@@ -377,6 +394,11 @@ const LABELS = [
   [/^system\.traits\.ci\.value$/, () => t("Label.Conditions")],
   [SKILL, m => t("Label.Skill", { skill: label("skills", m[1]) })],
   [/^system\.description\.value$/, () => t("Label.Description")],
+  [/^system\.damage\.base\.number$/, () => t("Label.DamageDice")],
+  [/^system\.damage\.base\.denomination$/, () => t("Label.DamageDie")],
+  [/^system\.damage\.base\.bonus$/, () => t("Label.DamageBonus")],
+  [/^system\.activities\.\w+\.attack\.bonus$/, () => t("Label.ToHit")],
+  [/^system\.activities\.\w+\.save\.dc\.formula$/, () => t("Label.SaveDc")],
   [/^system\.details\.biography\.value$/, () => t("Label.Biography")]
 ];
 
