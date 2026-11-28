@@ -10,12 +10,15 @@ const fmt = (key, data = {}) => {
 
 /** A Foundry collection: a Map that iterates its values. */
 class Coll extends Map { [Symbol.iterator]() { return this.values(); } }
+// Foundry 14 deletes a field with a ForcedDeletion value; older versions use a "-=key" path.
+class ForcedDeletion {}
+let deletions = 0;
 const setProp = (o, path, v) => {
   const keys = path.split(".");
   const last = keys.pop();
   const parent = keys.reduce((x, k) => (x[k] ??= {}), o);
-  // Foundry's "-=key" deletes the key.
-  if (last.startsWith("-=")) delete parent[last.slice(2)];
+  if (v instanceof ForcedDeletion) { deletions++; delete parent[last]; }
+  else if (last.startsWith("-=")) delete parent[last.slice(2)];
   else parent[last] = v;
 };
 const clone = o => structuredClone(o);
@@ -26,7 +29,7 @@ class SetField {}
 const FIELDS = { "attributes.movement.speeds.fly": StringField, "attributes.movement.speeds.walk": StringField, "attributes.ac.override": NumberField,
   "abilities.str.value": NumberField, "attributes.hp.max": NumberField, "traits.dr.value": SetField };
 const schema = { getField: path => (FIELDS[path] ? new FIELDS[path]() : path === "attributes" ? { fields: {} } : null) };
-globalThis.foundry = { data: { fields: { NumberField, StringField, SetField, BooleanField: class {}, ArrayField: class {} } } };
+globalThis.foundry = { data: { fields: { NumberField, StringField, SetField, BooleanField: class {}, ArrayField: class {} }, operators: { ForcedDeletion } } };
 let nextId = 0;
 function makeItem(actor, data) {
   const item = {
@@ -204,6 +207,7 @@ await s.undoEdit(undo);
 assert.equal(grukkActor.system.abilities.str.value, 18);
 assert.equal(grukkActor.system.attributes.hp.max, 400);
 assert.ok(!("fly" in grukkActor.system.attributes.movement.speeds), "a speed the edit added is gone again");
+assert.equal(deletions, 1, "removed with Foundry 14's ForcedDeletion, not the deprecated -=key");
 assert.equal([...grukkActor.items].find(i => i.name === "Peat Spade").system.description.value, "<p>A heavy spade.</p>");
 assert.equal([...grukkActor.items].find(i => i.name === "Peat Spade").system.activities.a1.attack.bonus, "10");
 assert.equal([...grukkActor.items].find(i => i.name === "Peat Spade").system.damage.base.bonus, "9");

@@ -629,7 +629,12 @@ export async function undoEdit(undo) {
   if (undo.deleted?.length) await actor.createEmbeddedDocuments("Item", undo.deleted, { keepId: true });
   for (const x of undo.items ?? []) await actor.items.get(x.id)?.update({ [x.path]: x.before });
   const back = { ...undo.set };
-  for (const path of undo.unset ?? []) back[path.replace(/\.([^.]+)$/, ".-=$1")] = null;
+  // Foundry 14 deletes a field with ForcedDeletion; the older "-=key" form is deprecated there.
+  const DEL = globalThis.foundry?.data?.operators?.ForcedDeletion;
+  for (const path of undo.unset ?? []) {
+    if (DEL) back[path] = new DEL();
+    else back[path.replace(/\.([^.]+)$/, ".-=$1")] = null;
+  }
   if (Object.keys(back).length) await actor.update(back);
   if (undo.tokenName && token) await token.update({ name: undo.tokenName });
 }
