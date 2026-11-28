@@ -75,6 +75,9 @@ class ChatRequest(BaseModel):
     map_here: str = ""
     # The way drawn on Map Maker's world map now ("Narkoc → Borgzah → Zugkatil, 76 mi").
     map_drawn: str = ""
+    # The module can read and change sheets and journals, and sends what is open in Foundry.
+    sheets: bool = False
+    foundry_view: str = ""
 
 
 def sse(event: str, data) -> str:
@@ -188,9 +191,10 @@ def attach(app: FastAPI, svc, auth) -> None:
             minutes = float(config.get("assistant", "live_context_minutes", default=20))
             lines = live.recent(body.session_id, minutes)
         system = asst.build_system(body.system_prompt, body.world_title, body.system, map_available=body.map,
-                                   map_here=body.map_here, map_drawn=body.map_drawn)
+                                   map_here=body.map_here, map_drawn=body.map_drawn, sheets=body.sheets)
         messages = asst.build_messages(body.messages, asst.context_block(hits, {}), asst.live_block(lines),
-                                       body.inventory, images=asst.clean_images(body.images))
+                                       body.inventory, images=asst.clean_images(body.images),
+                                       view=body.foundry_view if body.sheets else "")
 
         record = svc.usage.recorder("assistant", provider, body.session_id)
         used: list[dict] = []

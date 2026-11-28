@@ -6,6 +6,7 @@ import { describeCounts, inventoryText, resolveTargets } from "../shelf.mjs";
 import { recoverWithConfirm, shelveWithConfirm } from "./shelf-app.mjs";
 import { reviewAndApply, undoCorrection } from "../corrections.mjs";
 import { captureScene, mapApi } from "../look.mjs";
+import { applyEdit, editHtml, foundryView, planEdit, readDocuments, undoEdit } from "../sheets.mjs";
 
 // Messages that sound like storage requests get the world and shelf inventory attached.
 const SHELF_INTENT = /\b(shel(f|ve|ved|ves|ving)|unshel\w*|archiv\w*|put .{0,80}\baway|pack .{0,40}\b(up|away)|store\b|stash|recover|restore|bring .{0,80}\bback|take .{0,80}\bout)/i;
@@ -43,6 +44,7 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
       create: AssistantApp.#onCreate,
       runAction: AssistantApp.#onRunAction,
       undoCorrection: AssistantApp.#onUndoCorrection,
+      undoEdit: AssistantApp.#onUndoEdit,
       showRoute: AssistantApp.#onShowRoute
     }
   };
@@ -60,6 +62,9 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.useLive = true;
     // A picture of the scene goes with the next question only (then it switches off again).
     this.useLook = false;
+    // The open scene, its tokens and the selected tokens' sheets go with each question; the assistant may
+    // read whole sheets and journals, and propose sheet edits.
+    this.useSheets = true;
     this.draft = "";
   }
 
@@ -74,14 +79,16 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
     for (const m of this.messages) {
       let html;
       if (m.auto) {
-        // What Foundry sent back by itself (a route Map Maker measured): folded, it is long.
-        html = `<details class="gs-auto"><summary><i class="fa-solid fa-map-location-dot"></i> ${escapeHTML(m.note ?? "")}</summary><pre>${escapeHTML(m.content)}</pre></details>`
+        // What Foundry sent back by itself (a route Map Maker measured, documents read): folded, it is long.
+        const icon = m.kind === "read" ? "fa-book-open" : "fa-map-location-dot";
+        html = `<details class="gs-auto"><summary><i class="fa-solid ${icon}"></i> ${escapeHTML(m.note ?? "")}</summary><pre>${escapeHTML(m.content)}</pre></details>`
           + (m.drawn ? `<a class="gs-show-route" data-action="showRoute"><i class="fa-solid fa-route"></i> ${escapeHTML(game.i18n.localize("GS.Map.Show"))}</a>` : "");
       } else if (m.role === "assistant") {
-        const asked = !m.content?.replace(/```map-route[\s\S]*?```/g, "").trim() && m.requests?.length;
-        html = asked
-          ? `<p class="gs-meta"><i class="fa-solid fa-ruler"></i> ${escapeHTML(game.i18n.localize("GS.Map.Measuring"))}</p>`
-          : await foundry.applications.ux.TextEditor.implementation.enrichHTML(m.html ?? escapeHTML(m.content));
+        const asked = !m.content?.replace(/```(map-route|foundry-read)[\s\S]*?```/g, "").trim() && m.requests?.length;
+        const read = m.requests?.find(r => r.type === "read");
+        html = !asked ? await foundry.applications.ux.TextEditor.implementation.enrichHTML(m.html ?? escapeHTML(m.content))
+          : read ? `<p class="gs-meta"><i class="fa-solid fa-book-open"></i> ${escapeHTML(game.i18n.format("GS.Read.Reading", { names: read.documents.map(d => d.name ?? d.uuid).join(", ") }))}</p>`
+          : `<p class="gs-meta"><i class="fa-solid fa-ruler"></i> ${escapeHTML(game.i18n.localize("GS.Map.Measuring"))}</p>`;
       } else {
         html = escapeHTML(m.content).replace(/\n/g, "<br>")
           + (m.look ? `<span class="gs-meta gs-look"><i class="fa-solid fa-camera"></i> ${escapeHTML(game.i18n.format("GS.Look.Note", { scene: m.look }))}</span>` : "");
@@ -91,8 +98,10 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
         html,
         proposals: (m.proposals ?? []).map((p, i) => ({ ...p, index: i })),
         actions: (m.actions ?? []).map((a, i) => ({
-          ...a, index: i, recover: a.action === "recover", correct: a.action === "correct",
-          label: game.i18n.localize(a.action === "correct" ? "GS.Correct.Review" : a.action === "recover" ? "GS.Shelf.ActionRecover" : "GS.Shelf.ActionShelve"),
+          ...a, index: i, recover: a.action === "recover", correct: a.action === "correct", edit: a.action === "edit",
+          editHtml: a.action === "edit" ? editHtml(a.plan) : "",
+          canApply: a.action !== "edit" || !!a.plan?.rows?.some(r => !r.why),
+          label: game.i18n.localize(a.action === "edit" ? "GS.Edit.Apply" : a.action === "correct" ? "GS.Correct.Review" : a.action === "recover" ? "GS.Shelf.ActionRecover" : "GS.Shelf.ActionShelve"),
           undoLabel: game.i18n.localize("GS.Correct.Undo"), undoneLabel: game.i18n.localize("GS.Correct.Undone")
         }))
       });
@@ -101,7 +110,7 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
       messages, streaming: this.streaming, editingPrompt: this.editingPrompt, prompt,
       presets: this.presets.map((p, i) => ({ ...p, index: i, selected: p.prompt === prompt })),
       useRag: this.useRag, useLive: this.useLive, recording: !!this.manager.active.recording,
-      useLook: this.useLook, canLook: !!globalThis.canvas?.ready && !!canvas.scene,
+      useLook: this.useLook, canLook: !!globalThis.canvas?.ready && !!canvas.scene, useSheets: this.useSheets,
       draft: this.draft, busy: !!this.controller
     };
   }
@@ -120,6 +129,7 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
     el.querySelector("[name=useRag]")?.addEventListener("change", e => { this.useRag = e.target.checked; });
     el.querySelector("[name=useLive]")?.addEventListener("change", e => { this.useLive = e.target.checked; });
     el.querySelector("[name=useLook]")?.addEventListener("change", e => { this.useLook = e.target.checked; });
+    el.querySelector("[name=useSheets]")?.addEventListener("change", e => { this.useSheets = e.target.checked; });
     el.querySelector("[name=preset]")?.addEventListener("change", async e => {
       const preset = this.presets[Number(e.target.value)];
       if (preset) await setSetting("assistantPrompt", preset.prompt);
@@ -182,9 +192,12 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
       map_here: mapApi()?.here?.() ?? "",
       // The way drawn on the world map now (the GM may have clicked it there).
       map_drawn: mapApi()?.drawnRoute?.() ?? "",
+      sheets: this.useSheets,
+      foundry_view: this.useSheets ? foundryView(question) : "",
       gm: true
     };
     let route = null;
+    let read = null;
     const repaint = foundry.utils.throttle(() => {
       const el = this.element?.querySelector(".gs-streaming .gs-text");
       if (el) {
@@ -200,11 +213,17 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
         onSources: s => { this.streaming.sources = s; },
         onDone: d => { final = d; }
       }).then(r => { final ??= r.done; });
+      const actions = final?.actions ?? [];
+      // A sheet edit shows what changes before the GM applies it: the values now and after.
+      for (const a of actions.filter(x => x.action === "edit")) a.plan = await planEdit(a).catch(err => ({ error: err.message, rows: [] }));
       this.messages.push({
-        role: "assistant", content: this.streaming.text, html: final?.html, proposals: final?.proposals ?? [], actions: final?.actions ?? [],
+        role: "assistant", content: this.streaming.text, html: final?.html, proposals: final?.proposals ?? [], actions,
         requests: final?.requests ?? [], sources: this.streaming.sources ?? [], tokens: usageLabel(totalUsage(final?.usage))
       });
-      if (followUp) route = (final?.requests ?? []).find(r => r.type === "route") ?? null;
+      if (followUp) {
+        route = (final?.requests ?? []).find(r => r.type === "route") ?? null;
+        read = (final?.requests ?? []).find(r => r.type === "read") ?? null;
+      }
     } catch (err) {
       if (err.name !== "AbortError") {
         this.messages.push({ role: "assistant", content: "", html: `<p class="gs-error">${escapeHTML(err.message)}</p>` });
@@ -216,6 +235,16 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this.controller = null;
       await this.#persist();
       this.render();
+    }
+    if (read) {
+      // Foundry reads the sheets and journals the assistant asked for and sends them back, once.
+      const docs = await readDocuments(read.documents).catch(err => ({ text: err.message, names: [] }));
+      this.messages.push({
+        role: "user", auto: true, kind: "read",
+        note: docs.names.length ? game.i18n.format("GS.Read.Sent", { names: docs.names.join(", ") }) : game.i18n.localize("GS.Read.None"),
+        content: `<foundry_documents>\n${docs.text}\n</foundry_documents>\nAnswer my question above with this.`
+      });
+      return this.#ask("", [], false);
     }
     const map = route && mapApi();
     if (!map) return;
@@ -274,6 +303,17 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const msg = this.messages[Number(target.dataset.message)];
     const action = msg?.actions?.[Number(target.dataset.index)];
     if (!action || action.done) return;
+    if (action.action === "edit") {
+      // The card already shows every change; Apply writes them, Undo puts them back.
+      try {
+        action.undo = await applyEdit(action.plan);
+        action.done = game.i18n.localize("GS.Edit.Applied");
+        await this.#persist();
+      } catch (err) {
+        ui.notifications.error(err.message);
+      }
+      return this.render();
+    }
     if (action.action === "correct") {
       // Every change is shown, record by record, before anything is written.
       try {
@@ -306,6 +346,21 @@ export class AssistantApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #onShowRoute() {
     const map = mapApi();
     if (!map?.showRoute || !(await map.showRoute())) ui.notifications.warn(game.i18n.localize("GS.Map.NoRoute"));
+  }
+
+  /** Puts a sheet back the way it was before an edit the assistant made. */
+  static async #onUndoEdit(_event, target) {
+    const msg = this.messages[Number(target.dataset.message)];
+    const action = msg?.actions?.[Number(target.dataset.index)];
+    if (!action?.undo || action.undone) return;
+    try {
+      await undoEdit(action.undo);
+      action.undone = true;
+      await this.#persist();
+    } catch (err) {
+      ui.notifications.error(err.message);
+    }
+    this.render();
   }
 
   static async #onUndoCorrection(_event, target) {

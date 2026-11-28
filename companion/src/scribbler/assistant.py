@@ -73,6 +73,39 @@ draws it and sends it back in a <map_route> block, with a picture of the way; an
 rules (travel pace, food, water)."""
 
 
+SHEETS_RULE = """
+- A <foundry_view> block shows what the GM has open in Foundry: the scene, the tokens on it, and the full sheets of \
+the tokens the GM selected or named. The sheets there and in a <foundry_documents> block are campaign facts: use \
+them without citation numbers. The GM often means a token by what it is ("the bull fighter", "the priest by the \
+door"): pick it from the tokens on the scene, and if two fit, ask which.
+- To read a sheet or a journal in full (one that is not in the context, or only as a search snippet), answer with \
+nothing but one block, and Foundry sends the documents back in a <foundry_documents> block:
+```foundry-read
+{"documents": [{"name": "Vinnet Thistlebeard"}, {"uuid": "JournalEntry.abc123"}]}
+```
+  Give the uuid when the context shows one, else the name as the GM wrote it. At most 4 documents.
+- The GM can change sheets through you. When the GM asks to change an actor or a token (ability scores, hit \
+points, armour class, speed, resistances, an item, a new feature), say in one sentence what you will change and \
+the numbers you picked, then add one block per actor or token:
+```scribbler-action
+{"action": "edit", "summary": "Grukk Hornsby: STR 18 to 22", "target": "Scene.a1.Token.b2", "changes": [{"path": \
+"system.abilities.str.value", "value": 22}], "add_items": [{"name": "Berserk", "type": "feat", "description": \
+"Below half hit points, +2 to damage."}], "remove_items": ["Strike"], "item_changes": [{"item": "Peat Spade", \
+"path": "name", "value": "Great Spade"}]}
+```
+  target: the uuid from the context. Use the token's uuid when the GM means that one token, the actor's uuid when \
+the GM means the sheet itself and every token made from it. An unlinked token has its own copy of the sheet, so \
+changing it leaves the other tokens alone.
+  changes: the new value of each path, taken from the sheet's "data" line (system.<path>). Write the whole new \
+value, never a difference. When the GM says "more" or "increased" without a number, pick a step that shows at the \
+table (an ability score +2 to +4, hit points by about a quarter) and say it.
+  add_items: a new item or feature. "compendium": true copies the official item of that name when one exists (a \
+Greataxe, Fireball); otherwise give type (feat, weapon, equipment, consumable, loot, spell) and a description. \
+remove_items: names of items on the sheet. item_changes: an item on the sheet by name, a path in its data (name, \
+system.description.value, or a path the sheet shows), and the new value.
+  Leave out what is not needed. Nothing changes until the GM presses Apply, and the GM can undo it."""
+
+
 def map_rule(here: str = "", drawn: str = "") -> str:
     """The map rule, with what "here" means (the town of the scene the GM has open, when there is
     one) and the way drawn on the map now (the GM may have clicked it there)."""
@@ -105,15 +138,77 @@ def clean_images(images: list) -> list[dict]:
 
 _BLOCK = re.compile(r"```foundry-journal\s*(\{.*?\})\s*```", re.DOTALL)
 _ACTION = re.compile(r"```scribbler-action\s*(\{.*?\})\s*```", re.DOTALL)
+_READ = re.compile(r"```foundry-read\s*(\{.*?\})\s*```", re.DOTALL)
 SHELF_TYPES = {"Actor", "Item", "Scene", "JournalEntry", "RollTable", "Macro", "Playlist", "Cards"}
 _CITE = re.compile(r"\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]")
+# A path on a sheet the assistant may write: the name, or a leaf under system.
+_EDIT_PATH = re.compile(r"(name|system(\.[A-Za-z0-9_-]{1,40}){1,8})")
+MAX_VIEW_CHARS = 60_000
 
 
 def build_system(persona: str, world_title: str, system_id: str, map_available: bool = False,
-                 map_here: str = "", map_drawn: str = "") -> str:
+                 map_here: str = "", map_drawn: str = "", sheets: bool = False) -> str:
     base = (persona or "").strip() or DEFAULT_PERSONA
     base = base.replace("{world}", world_title or "this campaign").replace("{system}", system_id or "tabletop")
-    return f"{base}\n\n{RULES}{map_rule(map_here, map_drawn) if map_available else ''}"
+    return f"{base}\n\n{RULES}{SHEETS_RULE if sheets else ''}{map_rule(map_here, map_drawn) if map_available else ''}"
+
+
+def edit_value(value):
+    """A value the assistant may write on a sheet: a number, text, true/false, nothing, or a short list of those.
+    Returns (ok, value)."""
+    if value is None or isinstance(value, (bool, int, float)):
+        return True, value
+    if isinstance(value, str):
+        return True, value[:4000]
+    if isinstance(value, list) and len(value) <= 50 and all(isinstance(v, (str, int, float)) for v in value):
+        return True, [v[:200] if isinstance(v, str) else v for v in value]
+    return False, None
+
+
+def edit_action(data: dict) -> dict | None:
+    """The sheet edit the assistant proposed, cleaned: only paths and values Foundry can take."""
+    target = data.get("target")
+    if isinstance(target, dict):
+        target = target.get("uuid") or target.get("name")
+    target = str(target or "").strip()[:200]
+    if not target:
+        return None
+
+    def sets(items, key: str | None, limit: int) -> list[dict]:
+        out = []
+        for x in (items if isinstance(items, list) else [])[:limit]:
+            if not isinstance(x, dict):
+                continue
+            path = str(x.get("path") or "").strip()
+            ok, value = edit_value(x.get("value"))
+            if not ok or not _EDIT_PATH.fullmatch(path):
+                continue
+            row = {"path": path, "value": value}
+            if key:
+                item = str(x.get(key) or "").strip()[:120]
+                if not item:
+                    continue
+                row = {key: item, **row}
+            out.append(row)
+        return out
+
+    adds = []
+    for x in (data.get("add_items") if isinstance(data.get("add_items"), list) else [])[:10]:
+        if isinstance(x, dict) and str(x.get("name") or "").strip():
+            add = {"name": str(x["name"]).strip()[:120]}
+            if x.get("type"):
+                add["type"] = str(x["type"]).strip()[:30]
+            if x.get("description"):
+                add["description"] = str(x["description"])[:4000]
+            if x.get("compendium") is True:
+                add["compendium"] = True
+            adds.append(add)
+    removes = [str(x).strip()[:120] for x in (data.get("remove_items") if isinstance(data.get("remove_items"), list) else [])[:20]
+               if str(x).strip()]
+    edit = {"action": "edit", "summary": str(data.get("summary") or "")[:200], "target": target,
+            "changes": sets(data.get("changes"), None, 30), "add_items": adds, "remove_items": removes,
+            "item_changes": sets(data.get("item_changes"), "item", 30)}
+    return edit if edit["changes"] or adds or removes or edit["item_changes"] else None
 
 
 def retrieval_query(messages: list[dict]) -> str:
@@ -161,11 +256,16 @@ def inventory_block(inventory: str) -> str:
     return f"<foundry_inventory>\n{inventory.strip()}\n</foundry_inventory>" if inventory.strip() else ""
 
 
+def view_block(view: str) -> str:
+    view = (view or "").strip()[:MAX_VIEW_CHARS]
+    return f"<foundry_view>\n{view}\n</foundry_view>" if view else ""
+
+
 def build_messages(messages: list[dict], context: str, live: str, inventory: str = "",
-                   images: list[dict] | None = None) -> list[Message]:
+                   images: list[dict] | None = None, view: str = "") -> list[Message]:
     out = [Message(role=m["role"], content=m["content"]) for m in messages[:-1] if m.get("content")]
     last = messages[-1]["content"]
-    extra = "\n\n".join(x for x in (context, live, inventory_block(inventory)) if x)
+    extra = "\n\n".join(x for x in (context, live, inventory_block(inventory), view_block(view)) if x)
     out.append(Message(role="user", content=f"{extra}\n\nGM: {last}" if extra else last, images=list(images or [])))
     return out
 
@@ -207,6 +307,11 @@ def postprocess(text: str, sources: list[dict]) -> dict:
                 actions.append({"action": "correct", "summary": str(data.get("summary") or "")[:200],
                                 "names": names, "details": details})
             continue
+        if data.get("action") == "edit":
+            edit = edit_action(data)
+            if edit:
+                actions.append(edit)
+            continue
         if data.get("action") not in ("shelve", "recover"):
             continue
         targets = []
@@ -237,7 +342,23 @@ def postprocess(text: str, sources: list[dict]) -> dict:
             if data.get("land") is True:
                 req["land"] = True
             requests.append(req)
-    body = _ROUTE.sub("", _ACTION.sub("", _BLOCK.sub("", text))).strip()
+    # The assistant asks Foundry for whole sheets or journals.
+    for m in _READ.finditer(text):
+        try:
+            data = json.loads(m.group(1))
+        except ValueError:
+            continue
+        docs = []
+        for d in (data.get("documents") if isinstance(data.get("documents"), list) else [])[:20]:
+            if isinstance(d, str):
+                d = {"name": d}
+            if isinstance(d, dict):
+                doc = {k: str(d[k]).strip()[:200] for k in ("uuid", "name") if str(d.get(k) or "").strip()}
+                if doc:
+                    docs.append(doc)
+        if docs:
+            requests.append({"type": "read", "documents": docs[:4]})
+    body = _READ.sub("", _ROUTE.sub("", _ACTION.sub("", _BLOCK.sub("", text)))).strip()
     rendered = to_html(body)
 
     def cite(match: re.Match) -> str:

@@ -206,6 +206,8 @@ Chat and Claude Code draw on the same limit, so don't use them in between. The p
 - **Notes** searches your journals, transcripts, indexed compendiums and PDFs. Answers cite sources as `[1]`, and the numbers link to the journal page.
 - **Live** adds the last 20 minutes of the live transcript, so "what did the merchant just say his name was?" works mid-session.
 - Ask it to create an NPC, place, item or handout, and a **Create journal** button appears under the answer.
+- **Sheets** sends the open scene's tokens and the sheets of the tokens you selected or named. The assistant can also read any actor or journal in full by itself.
+- Ask it to change a sheet ("give the bull fighter more strength", "give Vinnet fire resistance", "add a Greataxe to the sergeant") and a card shows each change, old value and new, with an **Apply** button and then **Undo**. A change to an unlinked token stays on that token. A change to the actor reaches every token made from it.
 
 ### What the assistant can search
 

@@ -8,6 +8,7 @@
     <label class="gs-check" title="Search campaign notes, transcripts, compendiums and PDFs"><input type="checkbox" name="useRag" {{#if useRag}}checked{{/if}}> Notes</label>
     <label class="gs-check" title="Include what was said in the last minutes of the live session"><input type="checkbox" name="useLive" {{#if useLive}}checked{{/if}} {{#unless recording}}disabled{{/unless}}> Live</label>
     <label class="gs-check" title="Send a picture of the scene you are looking at with your next question"><input type="checkbox" name="useLook" {{#if useLook}}checked{{/if}} {{#unless canLook}}disabled{{/unless}}> <i class="fa-solid fa-camera"></i> Look</label>
+    <label class="gs-check" title="Send the open scene's tokens and the selected tokens' sheets; the assistant can read any sheet or journal and propose changes to sheets"><input type="checkbox" name="useSheets" {{#if useSheets}}checked{{/if}}> <i class="fa-solid fa-user-pen"></i> Sheets</label>
     <button type="button" data-action="clear" title="Clear conversation"><i class="fa-solid fa-broom"></i></button>
   </div>
 
@@ -41,6 +42,18 @@
       </div>
       {{/each}}
       {{#each actions}}
+      {{#if edit}}
+      <div class="gs-edit">
+        {{{editHtml}}}
+        <div class="gs-draft gs-action">
+          <i class="fa-solid fa-user-pen"></i> {{summary}}
+          {{#if undone}}<span class="gs-meta">{{undoneLabel}}</span>
+          {{else if done}}<span class="gs-good-text">{{done}}</span>
+            <button type="button" data-action="undoEdit" data-message="{{@../index}}" data-index="{{index}}"><i class="fa-solid fa-rotate-left"></i> {{undoLabel}}</button>
+          {{else if canApply}}<button type="button" class="gs-primary" data-action="runAction" data-message="{{@../index}}" data-index="{{index}}"><i class="fa-solid fa-check"></i> {{label}}</button>{{/if}}
+        </div>
+      </div>
+      {{else}}
       <div class="gs-draft gs-action">
         <i class="fa-solid {{#if correct}}fa-spell-check{{else if recover}}fa-box-open{{else}}fa-box-archive{{/if}}"></i> {{summary}}
         {{#if undone}}<span class="gs-meta">{{undoneLabel}}</span>
@@ -48,6 +61,7 @@
           {{#if correction}}<button type="button" data-action="undoCorrection" data-message="{{@../index}}" data-index="{{index}}"><i class="fa-solid fa-rotate-left"></i> {{undoLabel}}</button>{{/if}}
         {{else}}<button type="button" data-action="runAction" data-message="{{@../index}}" data-index="{{index}}">{{label}}</button>{{/if}}
       </div>
+      {{/if}}
       {{/each}}
     </div>
     {{else}}

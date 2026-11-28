@@ -204,4 +204,11 @@
 .gs-assistant .gs-look { display: block; margin-top: 2px; color: inherit; opacity: 0.8; }
 .gs-assistant .gs-auto summary { cursor: pointer; color: var(--gs-muted); font-size: 0.9em; }
 .gs-assistant .gs-auto pre { white-space: pre-wrap; font-size: 0.85em; margin: 4px 0 0; }
+.gs-assistant .gs-edit { margin-top: 0.4rem; padding: 4px 6px; border: 1px solid var(--gs-border, #888); border-radius: 4px; font-size: 0.9em; }
+.gs-assistant .gs-edit-rows { margin: 2px 0 0; padding-left: 1.1rem; }
+.gs-assistant .gs-edit-label { color: var(--gs-muted); }
+.gs-assistant .gs-edit .gs-diff del { color: var(--gs-bad); }
+.gs-assistant .gs-edit .gs-diff ins { color: var(--gs-good); text-decoration: none; }
+.gs-assistant .gs-edit .gs-diff i { opacity: 0.6; font-size: 0.8em; }
+.gs-assistant .gs-edit .gs-skip { opacity: 0.6; }
 .gs-assistant .gs-show-route { display: inline-block; margin: 2px 0 6px; font-size: 0.85em; cursor: pointer; }
