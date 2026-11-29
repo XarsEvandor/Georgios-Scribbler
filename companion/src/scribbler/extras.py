@@ -185,6 +185,15 @@ def attach(app: FastAPI, svc, auth) -> None:
                 hits = rag.search(body.world_id, query, k)
             except Exception:
                 log.exception("retrieval failed; answering without campaign context")
+        # A question about a session: that session's own notes go in first, and its raw transcript snippets
+        # make way for them (the notes say the same, better).
+        focus = asst.session_focus(body.messages, svc.store.list(body.world_id), body.session_id)
+        notes_block = ""
+        if focus is not None:
+            notes = svc.store.read_json(focus.id, "notes.json", default=None)
+            if isinstance(notes, dict) and notes:
+                notes_block = asst.session_notes_block(focus, notes)
+                hits = [h for h in hits if not (h.kind == "transcript" and (h.session_id == focus.id or focus.title and focus.title in h.title))]
         sources = asst.sources_payload(hits, {})
         lines = []
         if body.use_live and body.session_id:
@@ -192,7 +201,8 @@ def attach(app: FastAPI, svc, auth) -> None:
             lines = live.recent(body.session_id, minutes)
         system = asst.build_system(body.system_prompt, body.world_title, body.system, map_available=body.map,
                                    map_here=body.map_here, map_drawn=body.map_drawn, sheets=body.sheets)
-        messages = asst.build_messages(body.messages, asst.context_block(hits, {}), asst.live_block(lines),
+        context = "\n\n".join(x for x in (notes_block, asst.context_block(hits, {})) if x)
+        messages = asst.build_messages(body.messages, context, asst.live_block(lines),
                                        body.inventory, images=asst.clean_images(body.images),
                                        view=body.foundry_view if body.sheets else "")
 

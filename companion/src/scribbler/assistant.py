@@ -55,6 +55,9 @@ details out when there are none. If you cannot tell which spelling is right, ask
 reviews every change and applies it, and the GM can undo it.
 - When a picture comes with the GM's message (a view of the scene the GM is looking at in Foundry, or a stretch of \
 the campaign map), use what you see in it, and say when something in it is unclear.
+- A <session_notes> block, when present, holds the Scribbler's own notes of the session the GM asked about: the \
+recap, the threads, what was planned for next time, the GM notes. Answer from it first; the <campaign_context> \
+snippets are extra. Without such a block, say which session you are reading from when you quote notes.
 - Answer in the language the GM writes in. Keep names as the campaign notes spell them.
 - Use markdown. No headings for short answers."""
 
@@ -233,6 +236,57 @@ def source_label(hit: Hit, session_numbers: dict[str, int]) -> str:
 def sources_payload(hits: list[Hit], session_numbers: dict[str, int]) -> list[dict]:
     return [{"n": i, "title": source_label(h, session_numbers), "kind": h.kind, "uuid": h.uuid,
              "session_id": h.session_id} for i, h in enumerate(hits, 1)]
+
+
+_LAST_SESSION = re.compile(r"\b(last|previous|prior|earlier)\s+(session|game|night|time)\b", re.I)
+_SESSION_NUMBER = re.compile(r"\bsession\s*#?\s*(\d{1,3})\b|\bS0*(\d{1,3})\b", re.I)
+_NOTES_WORDS = re.compile(r"\b(recap|notes|summary|summari[sz]e|what happened|where (did|do) we (leave|stop)|remind me)\b", re.I)
+
+
+def session_focus(messages: list[dict], sessions: list, active_id: str | None):
+    """The finished session the GM's last message is about: "session 2" or "S002" by number, "last session" or a
+    plain "recap", "notes", "what happened" for the latest finished one. None when the question is about
+    something else (the search index answers those)."""
+    users = [m.get("content", "") for m in messages if m.get("role") == "user"]
+    if not users:
+        return None
+    q = users[-1]
+    finished = [x for x in sessions if x.id != active_id and x.status in ("ready", "published")]
+    finished.sort(key=lambda x: (x.number, x.started_at))
+    m = _SESSION_NUMBER.search(q)
+    if m:
+        n = int(m.group(1) or m.group(2))
+        return next((x for x in finished if x.number == n), None)
+    if not finished:
+        return None
+    if _LAST_SESSION.search(q) or _NOTES_WORDS.search(q):
+        return finished[-1]
+    return None
+
+
+def session_notes_block(session, notes: dict, budget: int = 14000) -> str:
+    """The Scribbler's notes of one session for the assistant: title, recap, threads, next time, GM notes, within
+    a budget of characters (the recap keeps its whole length; the GM notes take what is left)."""
+    label = f"S{session.number:03d} · {session.date or ''} · {notes.get('title') or session.title}".strip(" ·")
+    parts = [f"<session_notes session=\"{label}\">"]
+    if notes.get("tagline"):
+        parts.append(str(notes["tagline"]).strip())
+    recap = str(notes.get("recap") or "").strip()
+    if recap:
+        parts.append(f"Recap:\n{recap}")
+    threads = [t for t in notes.get("threads") or [] if isinstance(t, dict) and t.get("thread")]
+    if threads:
+        parts.append("Threads:\n" + "\n".join(f"- {t['thread']} ({t.get('status') or 'open'}): {t.get('notes') or ''}".rstrip(": ") for t in threads))
+    nxt = [str(x) for x in notes.get("next_session") or [] if x]
+    if nxt:
+        parts.append("Planned for next time:\n" + "\n".join(f"- {x}" for x in nxt))
+    gm = str(notes.get("gm_notes") or "").strip()
+    if gm:
+        room = budget - sum(len(p) for p in parts) - 40
+        if room > 400:
+            parts.append("GM notes:\n" + (gm if len(gm) <= room else gm[:room].rsplit(" ", 1)[0] + " [...]"))
+    parts.append("</session_notes>")
+    return "\n\n".join(parts)
 
 
 def context_block(hits: list[Hit], session_numbers: dict[str, int]) -> str:
